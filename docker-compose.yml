@@ -1,0 +1,16 @@
+services:
+  db:
+    image: pgvector/pgvector:pg16
+    container_name: kaplora-db
+    environment:
+      POSTGRES_USER: kaplora
+      POSTGRES_PASSWORD: kaplora
+      POSTGRES_DB: kaplora
+    ports:
+      - "5432:5432"
+    volumes:
+      - kaplora_dbdata:/var/lib/postgresql/data
+      - ./db:/docker-entrypoint-initdb.d:ro
+
+volumes:
+  kaplora_dbdata:

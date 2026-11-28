@@ -1,0 +1,32 @@
+# env / secrets
+.env
+.env.*
+!.env.example
+*.local
+*.local.*
+
+# OS / editor
+.DS_Store
+.idea/
+.vscode/
+*.swp
+
+# Node
+node_modules/
+dist/
+build/
+.next/
+.vite/
+coverage/
+*.log
+
+# Python
+.venv/
+__pycache__/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+*.egg-info/
+
+# Local data (root only)
+/data/

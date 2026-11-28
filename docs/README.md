@@ -1,0 +1,21 @@
+# Kaplora design docs
+
+Source of truth for the design. Code follows these; when code and docs
+disagree, fix one in the same commit.
+
+| File | What it covers | Read when working in |
+|---|---|---|
+| architecture.md | component map, data flow, boundaries | anything |
+| roadmap.md | phases, milestones, what comes online when | planning |
+| data-sources.md | GENIE BPC, cBioPortal, ClinicalTrials.gov, openFDA, literature | pipeline/, ingestion |
+| stores.md | Postgres schema: timelines, evidence, ontology | db/, pipeline/, api/ |
+| events.md | event contract (required attribute keys per type) | db/, pipeline/, api/ |
+| rules/lines.md | line-of-therapy rule lot-v1 | pipeline/kaplora/rules/ |
+| rules/endpoints.md | rwPFS rule rwpfs-v1 | pipeline/kaplora/rules/ |
+| ingestion.md | cohort ETL and evidence extraction pipeline, review queue | pipeline/, Drupal |
+| services.md | decision point, audit, matcher, test suggester | api/ |
+| api.md | endpoints, provenance envelope, replay | api/, web/ |
+| intake.md | clinician intake, privacy boundary | web/, api/ |
+| ui.md | decision view, evidence tiers, explanations | web/ |
+| expansion.md | other cancers, metastasis specifics, heme later | diseases/ |
+| decisions.md | dated log of clinical and modeling choices | anything |

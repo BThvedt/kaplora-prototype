@@ -1,0 +1,126 @@
+Kaplora is clinician-facing decision support for patients with metastatic cancer who are at a treatment decision point, starting with HR-positive, HER2-low metastatic breast cancer.
+
+The problem it addresses: newer drugs are often prescribed in late lines to patients whose treatment histories the registration trials specifically excluded (an oral SERD after fulvestrant, a PI3K inhibitor after an AKT inhibitor, a DXd-payload ADC after another DXd-payload ADC), yet the expectations communicated to patients come from those trials’ early-line populations. The evidence that would set realistic expectations exists only in scattered real-world cohorts, retrospective series, and conference abstracts, and no one at the point of care has time to assemble it.
+
+For a given patient and a set of candidate treatments, the app shows three things, each traceable to its source and version:
+
+Applicability. For every trial, label, and published cohort about a candidate, whether this patient would have been eligible, with the specific reasons they would not (excluded prior drug, wrong line, same-pathway predecessor, missing biomarker), so trial numbers are seen as the ceiling they are rather than an estimate.
+Real-world estimates. Progression-free survival from de-identified public cohort patients who match this patient’s subtype, line, and prior exposures, weighted by similarity, with intervals and an honest effective sample size, or an explicit “not enough similar patients” when that is the truth.
+Tests worth ordering. Which pending biomarker results would change the picture, and what they would unlock.
+
+It does not recommend or rank by a single score. It presents evidence in tiers so an oncologist can independently review the basis for every number, which is also what keeps it within the FDA’s clinician-facing clinical decision support criteria. No patient data is stored; the index patient exists only in the request. The architecture is disease-agnostic so that other metastatic solid tumors, and later hematologic malignancies, can be added as disease modules rather than rewrites.
+
+
+Infrastructure baseline (set up once, Phase 0)
+DigitalOcean: one Managed Postgres (with the pgvector extension enabled from day one, even if unused), one small Droplet or App Platform service for the FastAPI app, one Spaces bucket for raw snapshots and dataset dumps, and DO’s scheduled functions or a cron container for pipeline jobs. Keep the Python services and the worker in a single Docker image with different entrypoints until scale forces otherwise.
+Vercel: the Next.js app, preview deployments per branch, environment variables for the API base URL.
+GitHub: monorepo (/api, /web, /pipeline, /ontology, /docs), GitHub Actions for tests, type generation from the OpenAPI spec, and image builds. Secrets in DO and Vercel, never in the repo.
+PWA from the start: web manifest, service worker via next-pwa or Serwist, offline shell that caches the app, the ontology lookup tables, and the synthetic patient library. Explicitly exclude API responses and anything derived from intake from the cache; the service worker’s fetch handler should skip /evaluate and /intake entirely. Installable on an iPad is a feature for tumor board.
+Local: Docker Compose with Postgres, the API, and the worker so the whole stack runs on your laptop; the same compose file seeds synthetic data.
+
+Phase 1: Data foundation
+
+Goal: GENIE BPC in the timeline schema, ontology seeded, QA report signed off.
+
+Synapse account and data-use terms; download the nine BrCa v1.0 files and the GENIE v9.1 genomic release.
+Tables: datasets, patients, events, lines, decision_points (as a table for now), drugs, concepts, edges.
+Ontology seed: every drug in GENIE’s cancer-directed drug appendix plus the current HR+/HER2-low landscape, with target, pathway, and payload edges for the classes you care about (endocrine agents, CDK4/6i, PI3K/AKT/mTOR, TOP1 ADCs, PARP, chemo classes). Hand-curated CSVs committed to /ontology.
+ETL in Python: HER2-low derivation, advanced-disease anchor, line-of-therapy rule, per-line rwPFS under all four PRISSMM definitions, genomic events with sample timing.
+Validate the line algorithm against the genieBPC R package’s cohort functions; document every disagreement.
+QA report: counts by subtype, HER2-low n, lines per patient, follow-up, redaction cases.
+
+Milestone: a query that returns the HER2-low, HR+, metastatic patients with ≥2 lines, and their line-level PFS, with a pinned dataset version. Expect the number to be small; write it down.
+
+Phase 2: Evidence extraction, proven
+
+Goal: the extraction pipeline works measurably on trials before anything depends on it.
+
+Tables: sources, snapshots, extraction_jobs, evidence_records (JSONB body), evidence_prior_rules normalized.
+ClinicalTrials.gov v2 fetcher for a hand-picked list of 20–30 NCT numbers covering the current landscape (DESTINY-Breast04/06, TROPION-Breast01, TROPiCS-02, EMERALD, EMBER-3, CAPItello-291, INAVO120, SERENA-6, the CDK4/6i trials).
+Evidence record schema as Pydantic; extraction prompt with structured output; verification pass; span grounding; ontology resolution step; validation rules.
+Gold set: hand-extract those same trials. Scoring script with per-field metrics, run in CI.
+Review in a spreadsheet exported from extraction_jobs. Approved records committed to the repo as JSON and loaded into evidence_records.
+
+Milestone: excluded_prior precision and recall on the gold set above a threshold you set (start at 0.9), and a published evidence record for every trial on the list.
+
+Phase 3: Audit and the first UI
+
+Goal: the three-mismatch demo, end to end.
+
+FastAPI skeleton with the provenance envelope, /evaluate (builder + audit only), /versions.
+Decision-point builder as a pure function sharing the line rule module with the ETL; golden-file tests with a dozen synthetic timelines.
+Applicability audit with the six checks, tiers, and the recursive mechanism-overlap query.
+Next.js: intake form with ontology autocomplete and client-side relative-date conversion, derived-decision-point readback, decision view with the applicability and trial-evidence rows, audit drill-down, version footer. Types generated from OpenAPI.
+Synthetic patient library as static JSON, including the three-mismatch case.
+Deploy: API on DO, web on Vercel, PWA installable.
+
+Milestone: load the three-mismatch patient, see three columns each with “outside evidence” and a dimmed trial median, click into the failing check and read the trial’s exclusion clause. Show it to an oncologist. This is also the right moment to formalize the advisor relationship.
+
+Phase 4: Cohort matcher
+
+Goal: real-world estimates with honest uncertainty.
+
+Hard filters driven by audit output; n threshold with “insufficient cohort” response.
+Gower weights, weighted Kaplan-Meier, bootstrap intervals, effective n; delayed entry at sequencing day.
+Backtest harness: for each cohort decision point, hide the future, predict, score C-index and calibration. Results committed per dataset version.
+UI: the real-world estimate row with curve and band, the method drill-down, matched-patient mini-timelines.
+Caching of eligible-cohort fits keyed by filter signature.
+
+Milestone: a backtest report, and the decision view showing estimates where cohorts exist and explicit insufficiency where they don’t. Expect insufficiency to be the common case for the newest drugs; that’s the finding, not a bug.
+
+Phase 5: Tests, explanations, and automation
+
+Goal: the remaining services and a pipeline that runs without you.
+
+Test suggester: gating tier and the counterfactual rerun; UI row and side-by-side drill-down.
+Explanation layer: per-candidate summary generated from the structured result, with the number-and-caveat verification gate; evidence_chunks with pgvector for retrieval.
+Pipeline automation: scheduler on DO, incremental ClinicalTrials.gov polling, openFDA label fetcher with set_id change detection, Europe PMC saved queries, manual abstract intake, priority scoring, publish events triggering re-score.
+Replay endpoint and replay tests in CI.
+Tolerance row; print stylesheet; feedback capture storing only hashes and versions.
+
+Milestone: a label change or new results posting flows through to a changed audit tier with no manual step except review approval.
+
+Phase 6: Curation, parsing, and pilot readiness
+
+Goal: a second person can curate, records can be parsed, and the system is ready for a supervised pilot.
+
+Drupal on DO for the review queue: evidence record content type, paragraphs, moderation workflow, JSON:API feed to the API, custom review form with source spans and diffs. Migrate the repo-committed records in.
+Parsed-records intake behind a feature flag: de-identification pass, extraction with grounding, unconfirmed-field review. Enabled only once zero-retention terms and, if needed, a BAA are in place.
+Forest-based weights via an R sidecar running grf, compared against Gower in the backtest.
+Governance: written intended-use statement aligned with the FDA CDS criteria, a model card per version, a validation summary from the backtests and the advisor’s feedback, privacy and security review.
+Pilot plan with the advisor’s institution, retrospective cases only.
+
+Milestone: a pilot protocol and a system that an institutional reviewer can read the documentation for.
+
+When each service comes online
+Component	Phase
+Stores: timelines, ontology	1
+Stores: evidence (manual load)	2
+Decision-point builder, applicability audit, API, UI core, PWA	3
+Cohort matcher, backtesting	4
+Test suggester, explanations, evidence vectors, automated ingestion, replay	5
+Review queue (Drupal), parsed intake, forest weights, governance	6
+
+
+Current Phase: Phase 1
+
+Done:
+
+Repo, Docker Compose with Postgres (pgvector image), .env, .gitignore, Claude Code rules.
+Tables: datasets, patients (disease-agnostic, subtype jsonb), events with the ten types.
+Synthetic patient seeded and reading back as a timeline.
+Python package with uv, pytest working.
+diseases/breast.py with derive_subtype, tested.
+rules/lines.py (lot-v1), tested including boundary cases.
+rules/endpoints.py (rwpfs-v1), tested (rules 1–9, including the undefined and death-before-start cases).
+docs/ set, 15 files.
+
+Remaining, in order
+
+Disease registry (diseases/__init__.py with get()) and advanced_disease_day in the breast module, with tests. Small.
+Remaining tables: lines, decision_points, drugs, concepts, edges, ontology_versions as db/004–006. Schema is in docs/stores.md; you write the SQL.
+Ontology seed: ontology/drugs.csv, concepts.csv, edges.csv for the HR+/HER2-low landscape, plus a small loader script. This is also where the drug-biology learning gets written down, so it’s slower than it looks.
+GENIE access: Synapse account, data-use terms, download the nine files, inspect headers, resolve the VERIFY column names.
+The ETL: patient and event emission, drug resolution, line assignment, per-line rwPFS, decision_points build. The biggest step; it’s plumbing the tested rules to real columns.
+Validation against the genieBPC R package on a sample; document disagreements.
+QA report and the milestone query: HR+/HER2-low metastatic patients with ≥2 lines and their line-level PFS, pinned dataset_id.
