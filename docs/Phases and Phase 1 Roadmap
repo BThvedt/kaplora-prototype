@@ -102,25 +102,23 @@ Test suggester, explanations, evidence vectors, automated ingestion, replay	5
 Review queue (Drupal), parsed intake, forest weights, governance	6
 
 
-Current Phase: Phase 1
+Current Phase: Phase 1, step 7
 
-Done:
+Done
 
-Repo, Docker Compose with Postgres (pgvector image), .env, .gitignore, Claude Code rules.
-Tables: datasets, patients (disease-agnostic, subtype jsonb), events with the ten types.
-Synthetic patient seeded and reading back as a timeline.
-Python package with uv, pytest working.
-diseases/breast.py with derive_subtype, tested.
-rules/lines.py (lot-v1), tested including boundary cases.
-rules/endpoints.py (rwpfs-v1), tested (rules 1–9, including the undefined and death-before-start cases).
-docs/ set, 15 files.
+1. Docker Compose, Postgres (pgvector image), .env, .gitignore, Claude Code rules; datasets and patients tables (disease-agnostic, subtype jsonb).
+2. events table with the ten types, synthetic patient seeded and reading back as a timeline, docs/events.md.
+3. Python package with uv, pytest working; diseases/breast.py with derive_subtype, tested.
+4. rules/lines.py (lot-v1), tested including boundary cases.
+5. rules/endpoints.py (rwpfs-v1), tested (rules 1–9, including the undefined and death-before-start cases).
+6. Disease registry (diseases/__init__.py with get()), advanced_disease_day (adv-v1) and VISCERAL_SITES in the breast module, tested.
+
+Also done: the docs/ set, including the rule docs under docs/rules/.
 
 Remaining, in order
 
-Disease registry (diseases/__init__.py with get()) and advanced_disease_day in the breast module, with tests. Small.
-Remaining tables: lines, decision_points, drugs, concepts, edges, ontology_versions as db/004–006. Schema is in docs/stores.md; you write the SQL.
-Ontology seed: ontology/drugs.csv, concepts.csv, edges.csv for the HR+/HER2-low landscape, plus a small loader script. This is also where the drug-biology learning gets written down, so it’s slower than it looks.
-GENIE access: Synapse account, data-use terms, download the nine files, inspect headers, resolve the VERIFY column names.
-The ETL: patient and event emission, drug resolution, line assignment, per-line rwPFS, decision_points build. The biggest step; it’s plumbing the tested rules to real columns.
-Validation against the genieBPC R package on a sample; document disagreements.
-QA report and the milestone query: HR+/HER2-low metastatic patients with ≥2 lines and their line-level PFS, pinned dataset_id.
+7. (You are here.) Remaining tables: lines, decision_points, drugs, concepts, edges, ontology_versions as db/004–006. Schema is in docs/stores.md; you write the SQL. Two open points to settle here: record the adv-v1 and subtype rule versions on datasets, and the column shape for the derived menopausal status and its basis on decision_points.
+8. Ontology seed: ontology/drugs.csv, concepts.csv, edges.csv for the HR+/HER2-low landscape, plus a small loader script. This is also where the drug-biology learning gets written down, so it’s slower than it looks. Include goserelin, leuprolide and an ovarian-suppression class; the planned menopausal rule needs them.
+9. GENIE access: Synapse account, data-use terms, download the nine files, inspect headers, resolve the VERIFY column names. Also confirm which presentation fields exist (clinical and pathologic T/N/M, laterality, any surgery record) and move the confirmed keys from “Planned additions” in docs/events.md into the contract.
+10. The ETL: patient and event emission, drug resolution, line assignment, per-line rwPFS, decision_points build. The biggest step; it’s plumbing the tested rules to real columns. Load adjuvant treatment end days properly; endocrine resistance at relapse is derived from them. The decision_points build includes the menopausal-status derivation (docs/rules/menopausal.md, planned; tests first).
+11. Validation against the genieBPC R package on a sample; document disagreements. QA report and the milestone query: HR+/HER2-low metastatic patients with ≥2 lines and their line-level PFS, pinned dataset_id.

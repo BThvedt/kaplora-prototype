@@ -1,13 +1,19 @@
-"""Breast cancer disease module: receptor subtype derivation.
+"""Breast cancer disease module: receptor subtype derivation and the
+advanced-disease anchor day.
 
 Pure functions only. Inputs are raw source values (already looked up through
 the column map); outputs are derived categories stored in separate columns.
-Any logic change bumps SUBTYPE_RULE_VERSION and needs a new dataset load.
+Any logic change bumps SUBTYPE_RULE_VERSION (subtype) or
+ADVANCED_DISEASE_RULE_VERSION (anchor day) and needs a new dataset load.
 """
 
 import re
 
 SUBTYPE_RULE_VERSION = "1.0.0"
+ADVANCED_DISEASE_RULE_VERSION = "adv-v1"
+
+# Metastatic sites counted as visceral disease. Bone is not visceral.
+VISCERAL_SITES = frozenset({"liver", "lung", "brain", "pleura", "peritoneum", "adrenal"})
 
 # An IHC score is a lone digit 0-3, e.g. "Score of 3+", "Score 0".
 _IHC_SCORE = re.compile(r"(?<!\d)([0-3])(?!\d)")
@@ -76,3 +82,19 @@ def derive_subtype(
         "hr": _derive_hr(er, pr),
         "her2": _derive_her2(her2_ihc, her2_ish, her2_summary),
     }
+
+
+def advanced_disease_day(
+    stage_dx: str | None, dmets_at_dx: bool | None, first_dmets_day: int | None
+) -> int | None:
+    """Day the disease became advanced (distant metastatic), or None if never.
+
+    1. Stage IV with distant metastases at diagnosis: 0, even if first_dmets_day is also set (a later day is a second site, not the anchor).
+    2. Stage IV with dmets_at_dx False (locally advanced): not yet advanced; first_dmets_day if present, else None.
+    3. Any other stage, or stage missing: first_dmets_day if present, else None.
+    4. dmets_at_dx None (unknown): first_dmets_day if present, else None.
+    """
+    stage_iv = stage_dx is not None and stage_dx.strip().lower() == "stage iv"
+    if stage_iv and dmets_at_dx is True:
+        return 0
+    return first_dmets_day  # rules 2-4 share this branch

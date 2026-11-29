@@ -31,6 +31,9 @@ downstream reads unversioned data.
   `biomarkers_known jsonb`, `met_sites`, `visceral`, `tm_slope_90d`,
   `treated_with_drug_ids`, `outcome_pfs_days`, `outcome_pfs_event`. Plain table
   in Phase 1, materialized view later. This is what the matcher trains on.
+  Will also carry a derived menopausal status and its basis
+  (`rules/menopausal.md`); the column shape is decided when `db/004`-`006`
+  are written.
 - `biomarker_state` (later): view answering "what was known about this patient
   on day D": latest result with sample day <= D per marker.
 

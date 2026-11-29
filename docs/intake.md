@@ -8,14 +8,19 @@ event schema the cohort uses (`events.md`); nothing about the patient persists.
 **Structured form** (Phase 3). Organized as a timeline:
 - Diagnosis block: month/year, stage, histology, de novo vs recurrence,
   diagnosis-time biomarkers (HER2 IHC score and ISH as separate fields).
+  Planned, optional: clinical and pathologic T/N, laterality (`events.md`).
 - Adjuvant block: endocrine therapy and chemo with dates; one toggle for
-  "relapsed during or within 12 months of endocrine therapy".
+  "relapsed during or within 12 months of endocrine therapy". Planned,
+  optional: surgery with neoadjuvant-or-adjuvant ordering and pathologic
+  complete response.
 - Metastatic lines: repeating block; drugs via ontology autocomplete (brand
   and generic resolve to one id), start/end, best response, stop reason,
   worst toxicity grade. Chronological order enforced.
 - Biomarker results over time: marker, result, sample date, specimen type.
+  Includes germline BRCA (specimen blood), which the cohort cannot supply.
 - Current state: ECOG now and three months ago, metastatic sites, recent
-  tumor markers, candidates under consideration.
+  tumor markers, menopausal status at the decision point (pre, post, on
+  ovarian suppression, unknown), candidates under consideration.
 
 Calendar dates convert to day offsets from diagnosis in the browser before
 anything leaves it (dates alone are identifying under HIPAA safe harbor).

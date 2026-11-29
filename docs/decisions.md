@@ -22,3 +22,14 @@ was made in design, not necessarily the commit date.
 - 2026-11-28 rwpfs-v1: no event and no censor day makes the outcome undefined, not an error; QA counts these.
 - 2026-11-28 rwpfs-v1: a death day on or before line start raises; it is corrupt input, not an undefined interval.
 - 2026-11-28 rwpfs-v1: under `pfs_i_and_m` a missing source removes the progression day only; death is still the event.
+- 2026-11-28 Menopausal status is recorded as of the decision point, not at diagnosis, and is not part of `subtype`.
+- 2026-11-28 Cohort menopausal status is derived only by criteria judged at least 90% reliable, otherwise unknown, with the basis recorded (planned; `rules/menopausal.md`).
+- 2026-11-28 The applicability audit uses the menopausal status entered at intake only; the derived cohort value is for matching.
+- 2026-11-28 Presentation data (T/N/M, laterality, surgical response) goes in as optional event keys, no new table; keys join the contract only after the GENIE headers are inspected (planned; `events.md`).
+- 2026-11-28 Clinical and pathologic staging are separate keys, with a flag for post-neoadjuvant pathologic staging; `stage` remains the only source for de novo metastatic.
+- 2026-11-28 Presentation route, presenting symptom and multifocality are not modeled.
+- 2026-11-28 Endocrine resistance at relapse is derived from line 0 end days and `advanced_disease_day`, not stored as a key; germline BRCA is an intake-only `biomarker` event with `specimen: blood`.
+- 2026-11-28 adv-v1: stage IV with distant metastases at diagnosis anchors advanced disease at day 0, even when a later metastasis day is recorded.
+- 2026-11-28 adv-v1: stage IV without distant metastases (locally advanced) is not yet advanced; the anchor is the first distant metastasis day, else none.
+- 2026-11-28 adv-v1: unknown metastasis status at diagnosis falls back to the first distant metastasis day, else none.
+- 2026-11-28 Breast visceral sites are liver, lung, brain, pleura, peritoneum, adrenal; bone is not visceral.

@@ -21,9 +21,15 @@ QA report signed off.
   `advanced_disease_day`; disease registry.
 - Rules: `rules/lines.py` (lot-v1), `rules/endpoints.py` (rwpfs-v1), tested.
 - Ontology seed CSVs: GENIE's cancer-directed drug list plus the current
-  HR+/HER2-low landscape, with target/pathway/payload edges.
+  HR+/HER2-low landscape, with target/pathway/payload edges. Include
+  goserelin, leuprolide and an ovarian-suppression class for the planned
+  menopausal rule.
+- After inspecting the GENIE headers, move the confirmed presentation keys
+  (staging, laterality, surgical response) from "Planned additions" in
+  `events.md` into the event contract.
 - ETL: HER2-low derivation, advanced-disease anchor, line assignment, per-line
-  rwPFS under all four PRISSMM definitions, genomic events with sample timing.
+  rwPFS under all four PRISSMM definitions, genomic events with sample timing,
+  menopausal status per decision point (`rules/menopausal.md`, planned).
 - Validate line assignment against the genieBPC R package on a sample.
 - QA report: counts by subtype, HER2-low n, lines per patient, follow-up,
   redaction cases, unresolved drug names, undefined outcomes.

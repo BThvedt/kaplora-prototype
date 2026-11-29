@@ -13,7 +13,8 @@ pancreatic and bladder cohorts.
 - `derive_subtype(...) -> dict` (breast: hr, her2; lung: egfr, alk, kras,
   pdl1; prostate: castration sensitivity; colorectal: msi, ras, braf,
   sidedness)
-- `advanced_disease_day(row)`
+- `advanced_disease_day(stage_dx, dmets_at_dx, first_dmets_day)` (plain
+  values, not a source row; breast: `rules/advanced-disease.md`)
 - `VISCERAL_SITES`, progression vocabulary, biomarker list
 - disease-specific classifications (breast: endocrine resistance)
 - hard-filter set hints and risk stratification fields
