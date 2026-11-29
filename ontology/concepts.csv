@@ -1,0 +1,47 @@
+concept_id,concept_type,name,notes
+# Targets
+target:aromatase,target,Aromatase (CYP19A1),Enzyme that makes estrogen from androgens
+target:estrogen_receptor,target,Estrogen receptor alpha (ESR1),
+target:gnrh_receptor,target,GnRH receptor,Pituitary receptor; continuous agonism shuts down ovarian estrogen production
+target:cdk4_6,target,CDK4 and CDK6,One concept for both kinases; every approved inhibitor hits both
+target:pik3ca,target,PI3K alpha (PIK3CA / p110-alpha),
+target:akt,target,AKT (AKT1/2/3),
+target:mtor,target,mTOR,Everolimus inhibits the mTORC1 complex specifically
+target:her2,target,HER2 (ERBB2),
+target:trop2,target,TROP2 (TACSTD2),
+target:parp,target,PARP1 and PARP2,
+# Pathways
+pathway:estrogen_signaling,pathway,Estrogen signaling,
+pathway:cell_cycle,pathway,Cell cycle (CDK4/6-RB axis),
+pathway:pi3k_akt_mtor,pathway,PI3K/AKT/mTOR,
+pathway:dna_damage_response,pathway,DNA damage response,
+# Payloads. ? concept_type 'payload' is not in the CHECK in db/006_ontology.sql
+payload:deruxtecan,payload,Deruxtecan (DXd),Exatecan derivative
+payload:sn38,payload,SN-38,Active metabolite of irinotecan
+payload:dm1,payload,DM1 (emtansine / mertansine),Maytansinoid
+# Payload classes
+payload_class:top1_inhibitor,payload_class,Topoisomerase I inhibitor payload,
+payload_class:microtubule_inhibitor,payload_class,Microtubule inhibitor payload,Separate concept from class:microtubule_inhibitor
+# Modalities
+modality:small_molecule,modality,Small molecule,
+modality:antibody,modality,Monoclonal antibody,
+modality:adc,modality,Antibody-drug conjugate,
+# Drug classes
+class:aromatase_inhibitor,drug_class,Aromatase inhibitor,
+class:serm,drug_class,Selective estrogen receptor modulator,
+class:serd,drug_class,Selective estrogen receptor degrader,Includes fulvestrant and the oral SERDs
+class:oral_serd,drug_class,Oral SERD,Subset of class:serd; trials often exclude prior oral SERD but allow prior fulvestrant
+class:ovarian_suppression,drug_class,Ovarian function suppression (GnRH agonist),Read by the planned menopausal rule
+class:cdk4_6_inhibitor,drug_class,CDK4/6 inhibitor,
+class:pi3k_inhibitor,drug_class,PI3K inhibitor,
+class:akt_inhibitor,drug_class,AKT inhibitor,
+class:mtor_inhibitor,drug_class,mTOR inhibitor,
+class:parp_inhibitor,drug_class,PARP inhibitor,
+class:taxane,drug_class,Taxane,Microtubule stabilizers; kept apart from class:microtubule_inhibitor
+class:anthracycline,drug_class,Anthracycline,
+class:fluoropyrimidine,drug_class,Fluoropyrimidine,
+class:microtubule_inhibitor,drug_class,Non-taxane microtubule inhibitor,Eribulin and vinca alkaloids
+class:antimetabolite,drug_class,Antimetabolite,
+class:platinum,drug_class,Platinum agent,
+class:alkylating_agent,drug_class,Alkylating agent,
+class:her2_antibody,drug_class,HER2 monoclonal antibody,

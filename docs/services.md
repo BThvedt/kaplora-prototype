@@ -47,7 +47,7 @@ per record. Checks, each pass / fail / unknown with a reason:
 - line match (`line_setting`, prior-line bounds)
 - required prior therapy satisfied
 - excluded prior therapy not triggered (class rules expanded through the
-  ontology at the stored version)
+  ontology at the current version, which the result records)
 - biomarker gating known and matching; pending → unknown, pointer to suggester
 - mechanism overlap between every prior drug the patient progressed on and the
   candidate (shared target, pathway, payload, modality), weighted by

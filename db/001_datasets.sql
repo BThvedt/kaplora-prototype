@@ -7,10 +7,12 @@ CREATE TABLE datasets (
   source                text NOT NULL,          -- 'genie_bpc'
   release               text NOT NULL,          -- 'brca_v1.0_public'
   loaded_at             timestamptz NOT NULL DEFAULT now(),
-  line_rule_version     text NOT NULL,          -- e.g. 'lot-v1'
-  endpoint_rule_version text NOT NULL,          -- e.g. 'rwpfs-v1'
-  ontology_version      text,
+  rule_versions         jsonb NOT NULL,         -- every rule version used, e.g.
+                                                -- {"lines": "lot-v1", "endpoints": "rwpfs-v1",
+                                                --  "subtype": "breast-subtype-v1",
+                                                --  "advanced_disease": "adv-v1"}
+  ontology_version      text,                   -- FK to ontology_versions, added in 006
   qa_report             jsonb,
   notes                 text,
-  UNIQUE (source, release, line_rule_version, endpoint_rule_version)
+  UNIQUE (source, release, rule_versions)
 );

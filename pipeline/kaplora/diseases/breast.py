@@ -9,7 +9,7 @@ ADVANCED_DISEASE_RULE_VERSION (anchor day) and needs a new dataset load.
 
 import re
 
-SUBTYPE_RULE_VERSION = "1.0.0"
+SUBTYPE_RULE_VERSION = "breast-subtype-v1"
 ADVANCED_DISEASE_RULE_VERSION = "adv-v1"
 
 # Metastatic sites counted as visceral disease. Bone is not visceral.

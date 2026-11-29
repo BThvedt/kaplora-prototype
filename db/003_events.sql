@@ -17,4 +17,4 @@ CREATE TABLE events (
 
 CREATE INDEX events_timeline_idx ON events (dataset_id, record_id, day);
 CREATE INDEX events_type_idx     ON events (dataset_id, event_type);
-CREATE INDEX events_attr_gin     ON events USING gin (attributes);
+CREATE INDEX events_attributes_idx ON events USING gin (attributes);

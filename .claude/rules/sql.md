@@ -33,7 +33,8 @@ paths:
 - Index what the matcher and audit filter on: `(dataset_id, ...)` B-trees and
   GIN on jsonb/array columns. Name indexes `<table>_<purpose>_idx`.
 - Versioned reference data (`evidence_records`, `ontology_versions`) is
-  immutable: new row + `superseded`, never UPDATE or DELETE.
+  immutable: new row + `superseded`, never UPDATE or DELETE. The one
+  exception is `ontology_versions.is_current`, which a load flips.
 
 ## Review checklist for a new table
 - Can every row be traced to a dataset or version? 

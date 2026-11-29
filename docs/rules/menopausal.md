@@ -49,8 +49,12 @@ Output per decision point: `status` (premenopausal | postmenopausal | unknown
   diagnosis may be postmenopausal or on ovarian suppression when the
   metastatic decision comes years later, and trials ask about status at
   enrollment.
-- Not part of `subtype`: subtype is tumor biology derived from biomarker
-  events; this is a patient state that changes.
+- Stored in `decision_points.subtype`, with its basis, alongside the receptor
+  keys: it is a patient attribute collected with receptors, and that column
+  is per decision point, so the value is still as of the decision day. It is
+  not in `patients.subtype`, which holds receptor keys only.
+- Because the matcher hard-filters on subtype, menopausal status is a hard
+  filter too; unknown matches with a flag (`services.md`).
 - Rule 1 prevents leakage: using the treatment under evaluation to infer the
   covariate would let the outcome's own line inform the match.
 - An aromatase inhibitor without ovarian suppression is the strongest signal,

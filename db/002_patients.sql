@@ -17,4 +17,4 @@ CREATE TABLE patients (
   PRIMARY KEY (dataset_id, record_id)
 );
 
-CREATE INDEX patients_subtype_gin ON patients USING gin (subtype);
+CREATE INDEX patients_subtype_idx ON patients USING gin (subtype);

@@ -1,5 +1,6 @@
-INSERT INTO datasets (source, release, line_rule_version, endpoint_rule_version)
-VALUES ('synthetic', 'dev', 'lot-v1', 'rwpfs-v1');
+INSERT INTO datasets (source, release, rule_versions)
+VALUES ('synthetic', 'dev',
+        '{"lines": "lot-v1", "endpoints": "rwpfs-v1", "subtype": "breast-subtype-v1", "advanced_disease": "adv-v1"}');
 
 INSERT INTO patients (dataset_id, record_id, disease, sex, age_dx, stage_dx,
                       subtype, de_novo_metastatic, advanced_disease_day)
