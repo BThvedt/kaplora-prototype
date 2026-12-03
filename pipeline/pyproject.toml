@@ -2,7 +2,11 @@
 name = "kaplora-pipeline"
 version = "0.1.0"
 requires-python = ">=3.11"
-dependencies = []
+dependencies = [
+    "psycopg[binary]>=3.2",
+    "sqlalchemy>=2.0",
+    "pandas>=2.2",
+]
 
 [project.optional-dependencies]
 dev = ["pytest>=8"]
@@ -13,3 +17,8 @@ build-backend = "setuptools.build_meta"
 
 [tool.setuptools.packages.find]
 include = ["kaplora*"]
+
+[tool.pytest.ini_options]
+# -rs lists every skipped test with its reason, so a skipped database test
+# (Postgres down) is never mistaken for a pass.
+addopts = "-rs"
