@@ -14,6 +14,8 @@
 6. A receptor cell whose text is not in the documented vocabulary is
    reported as an issue, by source column and exact text.
 7. Raw source values are copied as they are; nothing is cleaned in place.
+8. sequencing_day is the earliest panel-test report day: the day a result
+   existed and the patient could enter the cohort. None with no report.
 """
 
 from dataclasses import dataclass
@@ -41,8 +43,10 @@ class Loaded:
     record_id: str
     disease: str
     institution: str | None
+    birth_year: int | None
     sex: str | None
-    age_dx: float | None
+    age_dx: float | None  # raw, in years
+    age_dx_days: int  # exact: days from birth to diagnosis
     stage_dx: str | None  # raw
     histology: str | None  # raw
     subtype: dict[str, str]  # derived by the disease module
@@ -50,6 +54,7 @@ class Loaded:
     advanced_disease_day: int | None
     death_day: int | None
     censor_day: int | None
+    sequencing_day: int | None
     events: list[Event]
     issues: list[Issue]
 
@@ -111,12 +116,18 @@ def transform_patient(
     advanced_day = module.advanced_disease_day(stage, _dmets_at_dx(dx), _first_dmets_day(dx))
     events, event_issues = build_events(rows, dx_day, drug_index)
     age = _text(dx, d["age_dx"])
+    report_days = [
+        day for row in rows.panel_tests
+        if (day := day_cell(row, c.PANEL_TEST["report_day"])) is not None
+    ]
     return Loaded(
         record_id=record_id,
         disease=disease,
         institution=_text(rows.patient, c.PATIENT["institution"]),
+        birth_year=day_cell(rows.patient, c.PATIENT["birth_year"]),
         sex=_text(rows.patient, c.PATIENT["sex"]),
         age_dx=None if age is None else float(age),
+        age_dx_days=dx_day,
         stage_dx=stage,
         histology=_text(dx, d["histology"]),
         subtype=subtype,
@@ -124,6 +135,7 @@ def transform_patient(
         advanced_disease_day=advanced_day,
         death_day=from_diagnosis(c.PATIENT["death_day_from_birth"]),
         censor_day=from_diagnosis(c.PATIENT["last_alive_day_from_birth"]),
+        sequencing_day=min(report_days, default=None),
         events=events,
         issues=_undocumented_values(dx) + event_issues,
     )

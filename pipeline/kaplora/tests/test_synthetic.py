@@ -12,7 +12,7 @@ from kaplora.genie import values as v
 from kaplora.genie.synthetic_cases import CASES
 
 BY_ID = {p.record_id: p for p in CASES}
-WRITTEN = ("patient", "diagnosis", "regimen", "imaging", "med_onc")
+WRITTEN = ("patient", "diagnosis", "regimen", "imaging", "med_onc", "tumor_marker", "panel_test")
 
 
 def test_case_ids_are_unique_and_marked_synthetic():
@@ -147,6 +147,25 @@ def test_imaging_and_med_onc_rows_are_separate_files():
     assert [(r[c.MED_ONC["visit_day"]], r[c.MED_ONC["status"]]) for r in visits] == [
         ("300", "Progressing/Worsening/Enlarging"),
     ]
+
+
+def test_tumor_marker_rows():
+    rows = s.rows("tumor_marker", BY_ID["SYN-G10"])
+    t = c.TUMOR_MARKER
+    assert [(r[t["collection_day"]], r[t["marker"]], r[t["value"]], r[t["unit"]]) for r in rows] == [
+        ("5", "CEA", "8.0", "ng/mL"),
+        ("20", "CEA", "6.0", "ng/mL"),
+    ]
+
+
+def test_panel_test_row_carries_the_report_day():
+    (row,) = s.rows("panel_test", BY_ID["SYN-G01"])
+    assert row[c.PANEL_TEST["report_day"]] == "100"
+    assert row[c.PANEL_TEST["sample_type"]] == "Primary tumor"
+
+
+def test_patient_without_a_report_has_no_panel_test_row():
+    assert s.rows("panel_test", BY_ID["SYN-G04"]) == []
 
 
 def test_rows_for_an_unwritten_file_raises():

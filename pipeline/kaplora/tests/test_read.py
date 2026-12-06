@@ -31,6 +31,8 @@ def test_rows_are_grouped_under_their_patient(data_dir):
     assert (len(g01.diagnoses), len(g01.regimens), len(g01.scans), len(g01.visits)) == (1, 3, 3, 0)
     assert len(by_id["SYN-G13"].diagnoses) == 2  # two index cancers
     assert len(by_id["SYN-G10"].visits) == 1
+    assert (len(g01.markers), len(g01.panel_tests)) == (7, 1)
+    assert by_id["SYN-G04"].panel_tests == []
 
 
 def test_matches_rows_built_in_memory(data_dir, rows_for):

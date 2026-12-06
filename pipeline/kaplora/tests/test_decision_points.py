@@ -35,7 +35,8 @@ def points_for(rows_for, drug_index, drug_classes):
         lines = build_lines(p.events, p.advanced_disease_day, p.death_day, p.censor_day)
         return build_decision_points(
             p.events, lines, p.advanced_disease_day, p.subtype, drug_classes, VISCERAL_SITES,
-            diseases.get(p.disease).decision_features)
+            diseases.get(p.disease).decision_features, diseases.get(p.disease).TUMOR_MARKERS,
+            diseases.get(p.disease).decision_subtype, p.sex, p.age_dx_days)
 
     return build
 
@@ -82,7 +83,8 @@ def test_first_metastatic_line_after_relapse_on_adjuvant_therapy(points_for):
     assert first.prior_line_pfs_days is None  # no earlier metastatic line
     assert first.treated_with_drug_ids == ["letrozole", "palbociclib"]
     assert (first.outcome_days, first.outcome_event) == (370, True)
-    assert first.subtype == SUBTYPE
+    # Receptor keys plus menopausal status: adjuvant anastrozole was given alone.
+    assert first.subtype == {**SUBTYPE, "menopausal": "postmenopausal", "menopausal_basis": "aromatase_inhibitor_without_ovarian_suppression"}
 
 
 def test_second_line_sees_both_settings(points_for):
@@ -251,8 +253,8 @@ def test_hr_negative_patient_is_not_applicable(points_for):
 def test_the_hook_sees_only_lines_before_the_decision(drug_classes):
     seen = []
 
-    def hook(subtype, advanced_day, prior_lines):
-        seen.append([(line.line_no, [c.drug_id for c in line.courses]) for line in prior_lines])
+    def hook(ctx):
+        seen.append([(line.line_no, [c.drug_id for c in line.courses]) for line in ctx.prior_lines])
         return {}
 
     events = [*_regimen("1", 20, 300, "letrozole"), _progression(290),
@@ -260,3 +262,55 @@ def test_the_hook_sees_only_lines_before_the_decision(drug_classes):
     lines = build_lines(events, 0, None, 3000)
     build_decision_points(events, lines, 0, SUBTYPE, drug_classes, VISCERAL_SITES, hook)
     assert seen == [[], [(1, ["letrozole"])]]
+
+
+# --- tumor-marker trend ------------------------------------------------------
+
+
+def test_tm_slope_at_each_decision_day(points_for):
+    # SYN-G01: CA15-3 doubling every 60 days before both line starts.
+    first, second = points_for("SYN-G01")
+    assert first.tm_slope_90d == pytest.approx(0.3466, abs=1e-4)
+    assert second.tm_slope_90d == pytest.approx(0.3466, abs=1e-4)
+    assert (first.tm_slope_reason, second.tm_slope_reason) == (None, None)
+
+
+def test_falling_cea(points_for):
+    # SYN-G10: CEA 8 -> 6 over the 15 days before the line starts.
+    (point,) = points_for("SYN-G10")
+    assert point.tm_slope_90d == pytest.approx(-0.5754, abs=1e-4)
+
+
+def test_missing_slope_carries_its_reason(points_for):
+    assert [(p.tm_slope_90d, p.tm_slope_reason) for p in points_for("SYN-G02")] == [(None, "one_result")]
+    assert [(p.tm_slope_90d, p.tm_slope_reason) for p in points_for("SYN-G16")] == [(None, "no_results")]
+
+
+def test_no_markers_given_means_no_slope(drug_classes):
+    events = [*_regimen("1", 10, None, "letrozole"),
+              Event("lab", 0, {"marker": "CA15-3", "value": 10.0, "unit": "U/mL"}),
+              Event("lab", 10, {"marker": "CA15-3", "value": 20.0, "unit": "U/mL"})]
+    (point,) = _points(events, drug_classes)
+    assert (point.tm_slope_90d, point.tm_slope_reason) == (None, "no_results")
+
+
+# --- menopausal status (breast hook) -----------------------------------------
+
+
+@pytest.mark.parametrize("record_id,expected", [
+    ("SYN-G18", ("postmenopausal", "age_60_or_over")),  # 62 at diagnosis
+    ("SYN-G19", ("premenopausal", "ovarian_suppression")),  # adjuvant goserelin ended 20 days before
+    ("SYN-G20", ("premenopausal", "age_under_40_no_chemotherapy")),  # 35, de novo
+    ("SYN-G21", ("postmenopausal", "aromatase_inhibitor_without_ovarian_suppression")),
+    # Starting goserelin at this decision: the current line never counts.
+    ("SYN-G09", ("unknown", "no_criterion")),
+])
+def test_menopausal_status_in_the_decision_point_subtype(points_for, record_id, expected):
+    point = points_for(record_id)[0]
+    assert (point.subtype["menopausal"], point.subtype["menopausal_basis"]) == expected
+    assert point.subtype["hr"] == "positive"  # receptor keys are kept
+
+
+def test_no_subtype_hook_leaves_the_subtype_as_given(drug_classes):
+    (point,) = _points(_regimen("1", 10, None, "letrozole"), drug_classes)
+    assert point.subtype == SUBTYPE

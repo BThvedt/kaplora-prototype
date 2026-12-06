@@ -20,26 +20,51 @@ from kaplora.diseases.breast_endocrine import (  # part of this disease module
     ENDOCRINE_RESISTANCE_RULE_VERSION,
     endocrine_resistance,
 )
-from kaplora.timeline import PriorLine
+from kaplora.diseases.breast_menopausal import (  # part of this disease module
+    CHEMOTHERAPY_CLASSES,
+    MENOPAUSAL_RULE_VERSION,
+    POSTMENOPAUSAL_AGE,
+    PREMENOPAUSAL_AGE,
+    SUPPRESSION_RECENT_DAYS,
+    menopausal_status,
+)
+from kaplora.timeline import DecisionContext
 
 SUBTYPE_RULE_VERSION = "breast-subtype-v2"
 ADVANCED_DISEASE_RULE_VERSION = "adv-v1"
 
+# Tumor markers read for the trend before a decision, in order of preference
+# (GENIE's tm_type wording). VERIFY the order.
+TUMOR_MARKERS = ("CA15-3", "CA2729", "CEA")
+
 # Versions of the rules behind decision_features, recorded with each load.
-FEATURE_RULE_VERSIONS = {"endocrine_resistance": ENDOCRINE_RESISTANCE_RULE_VERSION}
+FEATURE_RULE_VERSIONS = {
+    "endocrine_resistance": ENDOCRINE_RESISTANCE_RULE_VERSION,
+    "menopausal": MENOPAUSAL_RULE_VERSION,
+}
 
 __all__ = [
-    "ADVANCED_DISEASE_RULE_VERSION", "ENDOCRINE_CLASSES", "ENDOCRINE_RESISTANCE_RULE_VERSION",
-    "FEATURE_RULE_VERSIONS", "SUBTYPE_RULE_VERSION", "VISCERAL_SITES",
-    "advanced_disease_day", "decision_features", "derive_subtype", "endocrine_resistance",
+    "ADVANCED_DISEASE_RULE_VERSION", "CHEMOTHERAPY_CLASSES", "ENDOCRINE_CLASSES",
+    "ENDOCRINE_RESISTANCE_RULE_VERSION", "FEATURE_RULE_VERSIONS", "MENOPAUSAL_RULE_VERSION",
+    "POSTMENOPAUSAL_AGE", "PREMENOPAUSAL_AGE", "SUBTYPE_RULE_VERSION", "SUPPRESSION_RECENT_DAYS",
+    "TUMOR_MARKERS", "VISCERAL_SITES", "advanced_disease_day", "decision_features",
+    "decision_subtype", "derive_subtype", "endocrine_resistance", "menopausal_status",
 ]
 
+_DAYS_PER_YEAR = 365.25
 
-def decision_features(
-    subtype: dict[str, str], advanced_disease_day: int | None, prior_lines: list[PriorLine]
-) -> dict:
+
+def decision_features(ctx: DecisionContext) -> dict:
     """Disease-specific features at a decision point (decision_points.disease_features)."""
-    return endocrine_resistance(subtype.get("hr", "unknown"), advanced_disease_day, prior_lines)
+    return endocrine_resistance(
+        ctx.subtype.get("hr", "unknown"), ctx.advanced_disease_day, list(ctx.prior_lines))
+
+
+def decision_subtype(ctx: DecisionContext) -> dict[str, str]:
+    """Subtype keys that hold as of the decision day, added to the receptor
+    keys in decision_points.subtype: menopausal status and its basis."""
+    age = None if ctx.age_dx_days is None else (ctx.age_dx_days + ctx.as_of_day) / _DAYS_PER_YEAR
+    return menopausal_status(ctx.sex, age, ctx.as_of_day, list(ctx.prior_lines))
 
 # Metastatic sites counted as visceral disease. Bone is not visceral.
 VISCERAL_SITES = frozenset({"liver", "lung", "brain", "pleura", "peritoneum", "adrenal"})

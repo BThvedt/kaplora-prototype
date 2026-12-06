@@ -6,7 +6,7 @@ that thing.
 """
 
 from kaplora.genie import values as v
-from kaplora.genie.synthetic_truth import Assessment, Drug, Met, Regimen, TruthPatient
+from kaplora.genie.synthetic_truth import Assessment, Drug, Marker, Met, Regimen, TruthPatient
 
 _D = v.DRUG_SOURCE_NAMES
 _PROG, _STABLE = v.STATUS_PROGRESSING, v.STATUS_STABLE
@@ -28,6 +28,13 @@ def _patient(record_id: str, why: str, **changes: object) -> TruthPatient:
     return TruthPatient(record_id, why, **{**fields, **changes})
 
 
+def _markers(marker: str, unit: str, *day_values: tuple[int, float]) -> tuple[Marker, ...]:
+    return tuple(Marker(day, marker, value, unit) for day, value in day_values)
+
+
+_CA15_3 = (v.MARKER_CA15_3, v.UNIT_U_PER_ML)
+_CEA = (v.MARKER_CEA, v.UNIT_NG_PER_ML)
+
 _DE_NOVO = dict(stage=v.STAGE_IV, mets=(Met("bone", 0),))
 _LET_PALBO = ("letrozole", "palbociclib")
 
@@ -38,6 +45,10 @@ CASES: tuple[TruthPatient, ...] = (
         regimens=(_reg(1, 30, 700, "anastrozole"), _reg(2, 720, 1100, *_LET_PALBO),
                   _reg(3, 1110, 1400, "fulvestrant")),
         scans=(Assessment(900, _STABLE), Assessment(1090, _PROG), Assessment(1380, _PROG)),
+        # CA15-3 doubling over the 60 days before each line start (720, 1110); CEA flat.
+        markers=_markers(*_CA15_3, (660, 30.0), (690, 42.0), (720, 60.0),
+                         (1050, 80.0), (1110, 160.0))
+        + _markers(*_CEA, (660, 3.0), (720, 3.0)),
         expect_hr="positive", expect_her2="low", expect_metastatic_lines=2,
     ),
     _patient(
@@ -45,6 +56,7 @@ CASES: tuple[TruthPatient, ...] = (
         her2_ihc=v.IHC_2, her2_ish=v.ISH_NEGATIVE,
         stage=v.STAGE_IV, mets=(Met("bone", 0), Met("liver", 0)),
         regimens=(_reg(1, 20, None, *_LET_PALBO),), scans=(Assessment(200, _STABLE),),
+        markers=_markers(*_CA15_3, (10, 55.0)),  # one result: no slope
         expect_her2="low", expect_metastatic_lines=1,
     ),
     _patient(
@@ -53,7 +65,10 @@ CASES: tuple[TruthPatient, ...] = (
         stage=v.STAGE_III, regimens=(_reg(1, 40, 900, "anastrozole"),),
         expect_her2="unknown", expect_metastatic_lines=0,
     ),
-    _patient("SYN-G04", "HER2 zero: IHC 0", her2_ihc=v.IHC_0, expect_her2="zero"),
+    _patient(
+        "SYN-G04", "HER2 zero: IHC 0; also no panel-test report",
+        her2_ihc=v.IHC_0, sequencing_day=None, expect_her2="zero",
+    ),
     _patient(
         "SYN-G05", "HER2 positive: ISH amplified overrides IHC 1+",
         her2_ish=v.ISH_POSITIVE, her2_summary=v.HER2_SUMMARY_POSITIVE,
@@ -85,7 +100,9 @@ CASES: tuple[TruthPatient, ...] = (
         "SYN-G10", "oncologist calls progression (day 300) before imaging does (day 400)",
         **_DE_NOVO, regimens=(_reg(1, 20, 420, *_LET_PALBO),),
         scans=(Assessment(300, _STABLE), Assessment(400, _PROG)),
-        visits=(Assessment(300, _PROG),), expect_metastatic_lines=1,
+        visits=(Assessment(300, _PROG),),
+        markers=_markers(*_CEA, (5, 8.0), (20, 6.0)),  # CEA only, falling
+        expect_metastatic_lines=1,
     ),
     _patient(
         "SYN-G11", "undefined outcome: last known alive on the day line 1 starts",
@@ -116,6 +133,28 @@ CASES: tuple[TruthPatient, ...] = (
         "SYN-G16", "death on treatment with no recorded progression",
         **_DE_NOVO, regimens=(_reg(1, 20, None, "fulvestrant"),),
         scans=(Assessment(150, _STABLE),), death_day=260, last_alive_day=260,
+        expect_metastatic_lines=1,
+    ),
+    _patient(
+        "SYN-G18", "postmenopausal by age: 62 at diagnosis",
+        dx_day_from_birth=22650, **_DE_NOVO, regimens=(_reg(1, 20, None, "letrozole"),),
+        expect_metastatic_lines=1,
+    ),
+    _patient(
+        "SYN-G19", "premenopausal: adjuvant goserelin + exemestane ended at relapse",
+        mets=(Met("bone", 600),),
+        regimens=(_reg(1, 30, 600, "goserelin", "exemestane"), _reg(2, 620, None, "fulvestrant")),
+        expect_metastatic_lines=1,
+    ),
+    _patient(
+        "SYN-G20", "premenopausal by age: 35 at diagnosis, no prior chemotherapy",
+        dx_day_from_birth=12800, **_DE_NOVO, regimens=(_reg(1, 20, None, *_LET_PALBO),),
+        expect_metastatic_lines=1,
+    ),
+    _patient(
+        "SYN-G21", "postmenopausal: five years of adjuvant letrozole alone, late relapse",
+        mets=(Met("bone", 2600),), last_alive_day=3000,
+        regimens=(_reg(1, 30, 1900, "letrozole"), _reg(2, 2620, None, "fulvestrant")),
         expect_metastatic_lines=1,
     ),
     _patient(

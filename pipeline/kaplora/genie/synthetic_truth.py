@@ -38,6 +38,14 @@ class Met:
 
 
 @dataclass(frozen=True)
+class Marker:
+    day: int
+    marker: str  # values.MARKER_*
+    value: float
+    unit: str
+
+
+@dataclass(frozen=True)
 class TruthPatient:
     record_id: str
     why: str  # the one thing this case is here to exercise
@@ -59,6 +67,8 @@ class TruthPatient:
     regimens: tuple[Regimen, ...] = ()
     scans: tuple[Assessment, ...] = ()  # imaging reports
     visits: tuple[Assessment, ...] = ()  # medical oncologist notes
+    markers: tuple[Marker, ...] = ()  # tumor-marker blood results
+    sequencing_day: int | None = 100  # day the panel-test report came back; None = no report
     index_cancer_count: int = 1
 
     # What the ETL should conclude. None = not asserted for this case.

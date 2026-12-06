@@ -1,6 +1,6 @@
 """Small records shared by the GENIE transform modules."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 Row = dict[str, str]  # source column name -> cell text; "" is a blank cell
 
@@ -14,6 +14,8 @@ class PatientRows:
     regimens: list[Row]
     scans: list[Row]  # imaging reports
     visits: list[Row]  # medical oncologist notes
+    markers: list[Row] = field(default_factory=list)  # tumor-marker results
+    panel_tests: list[Row] = field(default_factory=list)  # sequencing reports
 
 
 @dataclass(frozen=True)

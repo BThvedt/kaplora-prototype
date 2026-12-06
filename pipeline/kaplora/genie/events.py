@@ -17,6 +17,9 @@ Attribute keys follow docs/events.md. Days are from index diagnosis.
 7. One assessment per imaging report and per oncologist note. `progressing`
    is true only for "Progressing/Worsening/Enlarging"; "Mixed" is not.
 8. death, if a death day is recorded.
+9. One lab event per tumor-marker result, with the raw marker name, the
+   numeric value and the raw unit. A result with no day or a non-numeric
+   value is an issue and emits nothing.
 """
 
 from kaplora.genie import columns as c
@@ -98,6 +101,24 @@ def _assessment_events(rows: list[Row], cols: dict[str, str], day_key: str, sour
     return events
 
 
+def _lab_events(rows: list[Row]) -> tuple[list[Event], list[Issue]]:
+    t = c.TUMOR_MARKER
+    events, issues = [], []
+    for row in rows:
+        marker = row[t["marker"]].strip()
+        day = day_cell(row, t["collection_day"])
+        try:
+            value = float(row[t["value"]])
+        except ValueError:
+            issues.append(Issue("tumor_marker_not_numeric", marker))
+            continue
+        if day is None:
+            issues.append(Issue("tumor_marker_without_day", marker))
+            continue
+        events.append(Event("lab", day, {"marker": marker, "value": value, "unit": row[t["unit"]].strip()}))
+    return events, issues
+
+
 def build_events(
     rows: PatientRows, dx_day_from_birth: int, drug_index: dict[str, str]
 ) -> tuple[list[Event], list[Issue]]:
@@ -113,6 +134,9 @@ def build_events(
     issues += treatment_issues
     events += _assessment_events(rows.scans, c.IMAGING, "scan_day", "imaging")
     events += _assessment_events(rows.visits, c.MED_ONC, "visit_day", "med_onc")
+    lab_events, lab_issues = _lab_events(rows.markers)
+    events += lab_events
+    issues += lab_issues
     if death_day is not None:
         events.append(Event("death", death_day, {}))
     return events, issues

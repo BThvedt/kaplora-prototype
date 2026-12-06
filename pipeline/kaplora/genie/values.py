@@ -137,3 +137,11 @@ DOCUMENTED_VALUES: dict[str, frozenset[str]] = {
 DRUG_NAME_ALIASES: dict[str, str] = {
     "Goserlin Acetate": "goserelin",
 }
+
+# tm_type (the breast markers), tm_result_units, sample_type
+MARKER_CA15_3 = "CA15-3"
+MARKER_CA27_29 = "CA2729"
+MARKER_CEA = "CEA"
+UNIT_U_PER_ML = "U/mL"
+UNIT_NG_PER_ML = "ng/mL"
+SAMPLE_PRIMARY = "Primary tumor"

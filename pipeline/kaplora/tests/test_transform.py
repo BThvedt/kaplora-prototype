@@ -49,6 +49,7 @@ def test_round_trip_patient_fields(record_id, rows_for, truth, drug_index):
     # Death and last-alive were written from birth; they come back from diagnosis.
     assert got.death_day == p.death_day
     assert got.censor_day == p.last_alive_day
+    assert got.sequencing_day == p.sequencing_day
     assert got.stage_dx == p.stage
     first_met = min((m.day for m in p.mets), default=None)
     assert got.advanced_disease_day == first_met
@@ -93,6 +94,8 @@ def test_round_trip_assessments_and_metastases(record_id, rows_for, truth, drug_
         (v.SITE_FROM_SOURCE.get(m.site, m.site), m.day) for m in p.mets
     }
     assert [e.day for e in _of_type(got, "death")] == ([] if p.death_day is None else [p.death_day])
+    assert [(e.day, e.attributes["marker"], e.attributes["value"], e.attributes["unit"])
+            for e in _of_type(got, "lab")] == [(m.day, m.marker, m.value, m.unit) for m in p.markers]
 
 
 # --- patient fields ---------------------------------------------------------
@@ -101,6 +104,7 @@ def test_round_trip_assessments_and_metastases(record_id, rows_for, truth, drug_
 def test_demographics_are_copied_raw(rows_for, drug_index):
     got = transform_patient(rows_for("SYN-G01"), drug_index)
     assert (got.sex, got.institution, got.age_dx) == ("Female", "SYN", 43)
+    assert got.birth_year == 1970
     assert got.histology == "Invasive ductal carcinoma"
 
 
@@ -112,6 +116,22 @@ def test_stage_iv_without_distant_mets_is_not_de_novo(rows_for, drug_index):
     dx[c.DIAGNOSIS["distant_mets_at_dx"]] = v.DMETS_AT_DX_NO
     got = transform_patient(rows, drug_index)
     assert (got.advanced_disease_day, got.de_novo_metastatic) == (None, False)
+
+
+def test_sequencing_day_is_the_earliest_report(rows_for, drug_index):
+    rows = rows_for("SYN-G01")
+    later = dict(rows.panel_tests[0])
+    later[c.PANEL_TEST["report_day"]] = "900"
+    rows.panel_tests.insert(0, later)
+    assert transform_patient(rows, drug_index).sequencing_day == 100
+
+
+def test_non_numeric_tumor_marker_is_reported_and_dropped(rows_for, drug_index):
+    rows = rows_for("SYN-G10")
+    rows.markers[0][c.TUMOR_MARKER["value"]] = "<2"
+    got = transform_patient(rows, drug_index)
+    assert got.issues == [Issue("tumor_marker_not_numeric", "CEA")]
+    assert len(_of_type(got, "lab")) == 1
 
 
 # --- QA issues --------------------------------------------------------------

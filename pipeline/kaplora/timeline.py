@@ -25,3 +25,16 @@ class PriorLine:
     setting: str  # "adjuvant" (line 0) or "metastatic"
     start_day: int
     courses: tuple[DrugCourse, ...]
+
+
+@dataclass(frozen=True)
+class DecisionContext:
+    """What a disease module is told about a patient at a decision point.
+    Only therapy before the decision is included."""
+
+    as_of_day: int
+    subtype: dict[str, str]
+    advanced_disease_day: int | None
+    prior_lines: tuple[PriorLine, ...]
+    sex: str | None  # raw source wording
+    age_dx_days: int | None  # exact age at diagnosis, in days

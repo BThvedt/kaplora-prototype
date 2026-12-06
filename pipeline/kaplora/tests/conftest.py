@@ -35,6 +35,8 @@ def rows_for():
             regimens=synthetic.rows("regimen", p),
             scans=synthetic.rows("imaging", p),
             visits=synthetic.rows("med_onc", p),
+            markers=synthetic.rows("tumor_marker", p),
+            panel_tests=synthetic.rows("panel_test", p),
         )
 
     return build

@@ -28,19 +28,25 @@ Mirrored in docs/rules/decision-points.md.
 8. prior_line_pfs_days is the imaging-or-oncologist rwPFS of the previous
    metastatic line; None at line 1. The outcome is that same definition for
    the line starting here.
-9. disease_features comes from the disease module, which is handed the
-   subtype, the advanced-disease day and the prior lines as plain values
-   (each drug's classes, start, end and the day it was progressed on).
-   Empty when no disease hook is given.
+9. The disease module is handed a DecisionContext: the decision day, sex,
+   exact age at diagnosis, subtype, advanced-disease day and the prior
+   lines as plain values (each drug's classes, start, end and the day it
+   was progressed on). Its decision_features hook fills disease_features;
+   its decision_subtype hook adds keys to subtype that hold as of the day
+   (breast: menopausal status). No hook: nothing added.
+10. tm_slope_90d is the tumor-marker trend as of the day, from
+    rules/marker_slope.py over the disease's markers; tm_slope_reason says
+    why when there is none. No markers given: no slope, reason no_results.
 """
 
 from collections.abc import Callable
 from dataclasses import dataclass, field
 
 from kaplora.lines_build import BuiltLine
-from kaplora.timeline import DrugCourse, Event, PriorLine
+from kaplora.rules.marker_slope import marker_slope_or_reason
+from kaplora.timeline import DecisionContext, DrugCourse, Event, PriorLine
 
-FeatureHook = Callable[[dict[str, str], int | None, list[PriorLine]], dict]
+Hook = Callable[[DecisionContext], dict]
 
 DECISION_POINT_RULE_VERSION = "dp-v1"
 PROGRESSED_ON_WINDOW_DAYS = 30  # placeholder; VERIFY with the advisor
@@ -65,6 +71,8 @@ class DecisionPoint:
     outcome_days: int | None
     outcome_event: bool | None
     disease_features: dict = field(default_factory=dict)
+    tm_slope_90d: float | None = None
+    tm_slope_reason: str | None = None  # why there is no slope; for QA, not stored
 
 
 def _intervals(events: list[Event], regimen_ids: list[str]) -> list[tuple[str, int, int | None]]:
@@ -123,7 +131,11 @@ def build_decision_points(
     subtype: dict[str, str],
     classes_by_drug: dict[str, list[str]],
     visceral_sites: frozenset[str],
-    disease_features: FeatureHook | None = None,
+    disease_features: Hook | None = None,
+    tumor_markers: tuple[str, ...] = (),
+    decision_subtype: Hook | None = None,
+    sex: str | None = None,
+    age_dx_days: int | None = None,
 ) -> list[DecisionPoint]:
     points = []
     prior_lines: list[PriorLine] = []
@@ -135,6 +147,9 @@ def build_decision_points(
             biomarkers, sites = _known(events, line.start_day)
             previous = built_lines[position - 1] if line.line_no >= 2 else None
             outcome = built.outcomes[_OUTCOME]
+            slope, slope_reason = marker_slope_or_reason(events, line.start_day, tumor_markers)
+            ctx = DecisionContext(
+                line.start_day, dict(subtype), advanced_disease_day, tuple(prior_lines), sex, age_dx_days)
             points.append(DecisionPoint(
                 line_no=line.line_no,
                 as_of_day=line.start_day,
@@ -146,16 +161,16 @@ def build_decision_points(
                 exposures_by_class={c: {**exposures[c], "settings": sorted(exposures[c]["settings"])}
                                     for c in sorted(exposures)},
                 prior_line_pfs_days=None if previous is None else previous.outcomes[_OUTCOME].days,
-                subtype=dict(subtype),
+                subtype={**subtype, **(decision_subtype(ctx) if decision_subtype else {})},
                 biomarkers_known=biomarkers,
                 met_sites=sites,
                 visceral=any(s in visceral_sites for s in sites) if sites else None,
                 treated_with_drug_ids=list(line.drug_ids),
                 outcome_days=outcome.days,
                 outcome_event=outcome.event,
-                disease_features=(
-                    {} if disease_features is None
-                    else disease_features(subtype, advanced_disease_day, list(prior_lines))),
+                disease_features=disease_features(ctx) if disease_features else {},
+                tm_slope_90d=slope,
+                tm_slope_reason=slope_reason,
             ))
         if position + 1 == len(built_lines):
             break  # the last line is never a prior line

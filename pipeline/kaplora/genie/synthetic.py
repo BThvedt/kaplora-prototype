@@ -5,8 +5,8 @@ The output is made up and must never be read as evidence: record ids start
 with SYN- and the ETL loads it under datasets.source = 'synthetic_genie'.
 
 A row is a dict of source column name -> cell text; a blank cell is "".
-Five of the nine files are written; the others have no columns the ETL
-reads yet.
+Seven of the nine files are written; pathology and non-index diagnoses have
+no columns the ETL reads.
 
     cd pipeline && uv run python -m kaplora.genie.synthetic
 """
@@ -44,6 +44,8 @@ _HEADERS: dict[str, list[str]] = {
     "regimen": list(c.REGIMEN.values()) + _expand(c.REGIMEN_PER_DRUG, "slot", c.DRUG_SLOTS),
     "imaging": list(c.IMAGING.values()),
     "med_onc": list(c.MED_ONC.values()),
+    "tumor_marker": list(c.TUMOR_MARKER.values()),
+    "panel_test": list(c.PANEL_TEST.values()),
 }
 
 
@@ -64,6 +66,7 @@ def _patient_rows(p: TruthPatient) -> list[Row]:
     row = _blank("patient")
     row[c.PATIENT["record_id"]] = p.record_id
     row[c.PATIENT["institution"]] = "SYN"
+    row[c.PATIENT["birth_year"]] = "1970"  # a fixed made-up year
     row[c.PATIENT["sex"]] = v.SEX_FEMALE
     row[c.PATIENT["index_cancer_count"]] = _cell(p.index_cancer_count)
     row[c.PATIENT["death_day_from_birth"]] = _cell(from_birth(p.death_day))
@@ -135,12 +138,34 @@ def _assessment_rows(
     ]
 
 
+def _tumor_marker_rows(p: TruthPatient) -> list[Row]:
+    t = c.TUMOR_MARKER
+    return [
+        {**_blank("tumor_marker"), t["record_id"]: p.record_id, t["collection_day"]: _cell(m.day),
+         t["marker"]: m.marker, t["value"]: _cell(m.value), t["unit"]: m.unit}
+        for m in p.markers
+    ]
+
+
+def _panel_test_rows(p: TruthPatient) -> list[Row]:
+    if p.sequencing_day is None:
+        return []
+    t = c.PANEL_TEST
+    return [{
+        **_blank("panel_test"), t["record_id"]: p.record_id, t["cancer_seq"]: _cell(_first_seq(p)),
+        t["report_day"]: _cell(p.sequencing_day), t["sample_id"]: f"{p.record_id}-S1",
+        t["sample_type"]: v.SAMPLE_PRIMARY, t["assay"]: "SYN-PANEL",
+    }]
+
+
 _BUILDERS: dict[str, Callable[[TruthPatient], list[Row]]] = {
     "patient": _patient_rows,
     "diagnosis": _diagnosis_rows,
     "regimen": _regimen_rows,
     "imaging": lambda p: _assessment_rows("imaging", c.IMAGING, "scan_day", p.record_id, p.scans),
     "med_onc": lambda p: _assessment_rows("med_onc", c.MED_ONC, "visit_day", p.record_id, p.visits),
+    "tumor_marker": _tumor_marker_rows,
+    "panel_test": _panel_test_rows,
 }
 
 

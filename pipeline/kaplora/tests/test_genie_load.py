@@ -57,15 +57,16 @@ def test_dataset_row_cites_rule_and_ontology_versions(conn, dataset_id):
         "lines": "lot-v1", "endpoints": "rwpfs-v1",
         "subtype": "breast-subtype-v2", "advanced_disease": "adv-v1",
         "decision_points": "dp-v1", "endocrine_resistance": "endo-res-v1",
+        "marker_slope": "tm-slope-v1", "menopausal": "meno-v1", "stop_reason": "stop-v1",
     }
     assert ontology == _one(conn, "SELECT version FROM ontology_versions WHERE is_current")[0]
-    assert (qa["patients_loaded"], qa["patients_skipped"]) == (15, 2)
+    assert (qa["patients_loaded"], qa["patients_skipped"]) == (19, 2)
 
 
 def test_skipped_patients_are_not_written(conn, dataset_id):
     ids = {r[0] for r in conn.execute(
         "SELECT record_id FROM patients WHERE dataset_id = %s", (dataset_id,))}
-    assert len(ids) == 15
+    assert len(ids) == 19
     assert not ids & {"SYN-G13", "SYN-G14"}
 
 
@@ -79,12 +80,19 @@ def test_patient_row(conn, dataset_id):
                    False, 700, None, 1500)
 
 
+def test_birth_year_and_sequencing_day(conn, dataset_id):
+    rows = dict((r[0], r[1:]) for r in conn.execute(
+        "SELECT record_id, birth_year, sequencing_day FROM patients"
+        " WHERE dataset_id = %s AND record_id IN ('SYN-G01', 'SYN-G04')", (dataset_id,)))
+    assert rows == {"SYN-G01": (1970, 100), "SYN-G04": (1970, None)}
+
+
 def test_events_are_written_with_synthetic_provenance(conn, dataset_id):
     counts = dict(conn.execute(
         "SELECT event_type, count(*) FROM events"
         " WHERE dataset_id = %s AND record_id = 'SYN-G01' GROUP BY 1", (dataset_id,)))
     assert counts == {"diagnosis": 1, "biomarker": 3, "metastasis": 1,
-                      "treatment_start": 4, "treatment_end": 4, "assessment": 3}
+                      "treatment_start": 4, "treatment_end": 4, "assessment": 3, "lab": 7}
     assert {r[0] for r in conn.execute(
         "SELECT DISTINCT provenance FROM events WHERE dataset_id = %s", (dataset_id,))} == {"synthetic"}
 
@@ -118,8 +126,16 @@ def test_lines_carry_their_classes(conn, dataset_id):
     }
 
 
+def test_stop_reason_is_written(conn, dataset_id):
+    rows = dict(conn.execute(
+        "SELECT record_id || '/' || line_no, stop_reason FROM lines WHERE dataset_id = %s"
+        " AND record_id IN ('SYN-G01', 'SYN-G15', 'SYN-G16', 'SYN-G02')", (dataset_id,)))
+    assert rows == {"SYN-G01/0": "progression", "SYN-G01/1": "progression", "SYN-G01/2": "progression",
+                    "SYN-G15/1": None, "SYN-G16/1": "death", "SYN-G02/1": "ongoing"}
+
+
 def test_decision_points_are_written_for_metastatic_lines(conn, dataset_id):
-    assert _one(conn, "SELECT count(*) FROM decision_points WHERE dataset_id = %s", dataset_id)[0] == 13
+    assert _one(conn, "SELECT count(*) FROM decision_points WHERE dataset_id = %s", dataset_id)[0] == 17
     row = _one(
         conn,
         "SELECT as_of_day, days_since_advanced, prior_drug_ids, prior_class_ids,"
@@ -133,7 +149,7 @@ def test_decision_points_are_written_for_metastatic_lines(conn, dataset_id):
         1110, 410, ["anastrozole", "letrozole", "palbociclib"], [ai, cdk], [ai, cdk],
         {ai: {"settings": ["adjuvant", "metastatic"], "last_line_no": 1, "progressed_on": True},
          cdk: {"settings": ["metastatic"], "last_line_no": 1, "progressed_on": True}},
-        370, {"hr": "positive", "her2": "low"}, ["bone"], False, ["fulvestrant"], 270, True,
+        370, {"hr": "positive", "her2": "low", "menopausal": "postmenopausal", "menopausal_basis": "aromatase_inhibitor_without_ovarian_suppression"}, ["bone"], False, ["fulvestrant"], 270, True,
     )
 
 
@@ -147,6 +163,27 @@ def test_decision_point_disease_features(conn, dataset_id):
         "endocrine_resistance_basis": "progression_after_6_months_of_metastatic_et",
         "endocrine_resistance_classes": ["class:aromatase_inhibitor"],
     }
+
+
+def test_decision_point_subtype_carries_menopausal_status(conn, dataset_id):
+    rows = dict(conn.execute(
+        "SELECT record_id, subtype FROM decision_points WHERE dataset_id = %s AND line_no = 1"
+        " AND record_id IN ('SYN-G18', 'SYN-G19')", (dataset_id,)))
+    assert rows["SYN-G18"] == {"hr": "positive", "her2": "low", "menopausal": "postmenopausal",
+                               "menopausal_basis": "age_60_or_over"}
+    assert rows["SYN-G19"]["menopausal"] == "premenopausal"
+    # The patient-level subtype stays receptor-only.
+    assert _one(conn, "SELECT subtype FROM patients WHERE dataset_id = %s AND record_id = 'SYN-G18'",
+                dataset_id)[0] == {"hr": "positive", "her2": "low"}
+
+
+def test_decision_point_tm_slope(conn, dataset_id):
+    rows = dict(conn.execute(
+        "SELECT record_id || '/' || line_no, tm_slope_90d FROM decision_points"
+        " WHERE dataset_id = %s AND record_id IN ('SYN-G01', 'SYN-G02', 'SYN-G10')", (dataset_id,)))
+    assert rows["SYN-G02/1"] is None
+    assert float(rows["SYN-G01/1"]) == pytest.approx(0.3466, abs=1e-4)
+    assert float(rows["SYN-G10/1"]) == pytest.approx(-0.5754, abs=1e-4)
 
 
 def test_decision_point_biomarkers_known(conn, dataset_id):

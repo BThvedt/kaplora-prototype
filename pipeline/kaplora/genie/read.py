@@ -1,6 +1,7 @@
 """Read the GENIE CSV files and group their rows by patient.
 
-Five files are read: patient, index diagnosis, regimen, imaging, med-onc.
+Seven files are read: patient, index diagnosis, regimen, imaging, med-onc,
+tumor marker, panel test.
 Each must carry every column named for it in columns.py; other columns are
 kept in the row but never looked at. Cells are stripped of nothing: rows
 are passed on as read.
@@ -23,6 +24,8 @@ REQUIRED_COLUMNS: dict[str, list[str]] = {
     "regimen": list(c.REGIMEN.values()) + _expand(c.REGIMEN_PER_DRUG, "slot", c.DRUG_SLOTS),
     "imaging": list(c.IMAGING.values()),
     "med_onc": list(c.MED_ONC.values()),
+    "tumor_marker": list(c.TUMOR_MARKER.values()),
+    "panel_test": list(c.PANEL_TEST.values()),
 }
 # Every one of these files has a record_id column under the same logical name.
 _RECORD_ID = c.PATIENT["record_id"]
@@ -46,7 +49,8 @@ def read_patient_rows(data_dir: Path) -> list[PatientRows]:
         row[_RECORD_ID]: PatientRows(row, [], [], [], []) for row in _read(data_dir, "patient")
     }
     for file_key, attribute in (
-        ("diagnosis", "diagnoses"), ("regimen", "regimens"), ("imaging", "scans"), ("med_onc", "visits"),
+        ("diagnosis", "diagnoses"), ("regimen", "regimens"), ("imaging", "scans"),
+        ("med_onc", "visits"), ("tumor_marker", "markers"), ("panel_test", "panel_tests"),
     ):
         for row in _read(data_dir, file_key):
             if row[_RECORD_ID] not in patients:
