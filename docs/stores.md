@@ -9,7 +9,7 @@ downstream reads unversioned data.
   `rule_versions jsonb`, `ontology_version`, `qa_report jsonb`, `notes`.
   `rule_versions` holds every rule version the load used, e.g.
   `{"lines": "lot-v1", "endpoints": "rwpfs-v1", "subtype":
-  "breast-subtype-v1", "advanced_disease": "adv-v1"}`. Unique on (source,
+  "breast-subtype-v2", "advanced_disease": "adv-v1"}`. Unique on (source,
   release, rule_versions). `ontology_version` references
   `ontology_versions`.
 - `patients`: (`dataset_id`, `record_id`) PK. `disease`, `institution`,
@@ -73,14 +73,15 @@ alongside; estimates cite it; old loads kept by default.
 
 - `drugs`: `drug_id` (slug), `preferred_name`, `rxnorm_cui`, `ncit_code`,
   `synonyms text[]`, `route`, `notes`.
-- `concepts`: `concept_id`, `concept_type` (target | pathway | payload_class |
-  drug_class | regimen | modality), `name`, `notes`. Ids carry a type prefix
-  (`pathway:pi3k_akt_mtor`, `payload:top1`) so a concept id can never
-  collide with a drug id.
+- `concepts`: `concept_id`, `concept_type` (target | pathway | payload |
+  payload_class | drug_class | regimen | modality), `name`, `notes`. Ids carry
+  a type prefix (`pathway:pi3k_akt_mtor`, `payload:deruxtecan`) so a concept
+  id can never collide with a drug id.
 - `edges`: `from_id`, `to_id`, `relation` (targets | in_pathway | has_payload |
   member_of_class | component_of | has_modality). `to_id` is always a
   concept and has a foreign key to `concepts`; `from_id` is a drug or a
-  concept and is checked by the loader.
+  concept and is checked by the loader. `edges.csv` also has a curation-only
+  `notes` column that the loader does not load.
 - `class_definitions` (later): named trial exclusion classes ("PI3K/AKT/mTOR
   inhibitor", "TOP1-payload ADC", "SERD", "CDK4/6 inhibitor") as saved graph
   queries so expansion is deterministic.
@@ -96,8 +97,13 @@ alongside; estimates cite it; old loads kept by default.
   is `edges.to_id`, so the load truncates all three in a single `TRUNCATE`
   statement. Cohort tables hold drug and class ids without foreign keys; the
   loader and the ETL's QA counts check them.
-- Mechanism overlap = recursive CTE from two drugs through target, pathway,
-  payload, modality edges to fixed depth, returning shared nodes and paths.
+- Mechanism overlap = recursive CTE from two drugs that follows all
+  relations except `has_modality`, max depth 3, and returns every shared node
+  once with its type and the shortest path from each drug; the audit ranks
+  node types. The longest meaningful chain is three hops (drug → payload →
+  payload class → parent class). Deeper walks reach catch-all nodes, and the
+  shared set stops meaning mechanism. `has_modality` edges are loaded but not
+  walked; they are kept for later use as an audit modifier.
 - Source of truth: CSVs in `ontology/` in Phase 1; Drupal from Phase 2,
   exporting to the same CSV columns / tables.
 

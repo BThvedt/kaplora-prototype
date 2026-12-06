@@ -1,109 +1,127 @@
+# Lines starting with # are skipped by the loader. Conventions: docs/ontology-seed.md.
+# notes is for curation only (the one-sentence mechanism) and is not loaded. No commas inside a cell.
 from_id,to_id,relation,notes
 # Target -> pathway
 target:aromatase,pathway:estrogen_signaling,in_pathway,
 target:estrogen_receptor,pathway:estrogen_signaling,in_pathway,
-target:gnrh_receptor,pathway:estrogen_signaling,in_pathway,? indirect: acts at the pituitary and lowers ovarian estrogen; not part of ER signaling in the tumor cell
 target:cdk4_6,pathway:cell_cycle,in_pathway,
 target:pik3ca,pathway:pi3k_akt_mtor,in_pathway,
 target:akt,pathway:pi3k_akt_mtor,in_pathway,
 target:mtor,pathway:pi3k_akt_mtor,in_pathway,
 target:parp,pathway:dna_damage_response,in_pathway,
 # Payload -> payload class
-payload:deruxtecan,payload_class:top1_inhibitor,member_of_class,
-payload:sn38,payload_class:top1_inhibitor,member_of_class,
-payload:dm1,payload_class:microtubule_inhibitor,member_of_class,
+payload:deruxtecan,payload_class:top1_payload,member_of_class,Topoisomerase-I inhibitor payload; traps TOP1 on DNA so replication forks collide and double-strand breaks kill dividing cells
+payload:sn38,payload_class:top1_payload,member_of_class,Topoisomerase-I inhibitor payload; traps TOP1 on DNA so replication forks collide and double-strand breaks kill dividing cells
+payload:dm1,payload_class:microtubule_payload,member_of_class,Microtubule-inhibitor payload; binds tubulin and blocks microtubule assembly so mitosis arrests
+# Class -> parent class
+class:taxane,class:microtubule_agent,member_of_class,Taxanes bind beta-tubulin and stabilize microtubules; mitosis arrests
+class:microtubule_inhibitor,class:microtubule_agent,member_of_class,Eribulin and vinca alkaloids bind tubulin and block microtubule growth; mitosis arrests
+payload_class:microtubule_payload,class:microtubule_agent,member_of_class,Maytansinoid payloads such as DM1 bind tubulin and block microtubule assembly
+class:fluoropyrimidine,class:antimetabolite,member_of_class,Fluoropyrimidines are pyrimidine analogues; they inhibit thymidylate synthase and block DNA synthesis
+class:oral_serd,class:serd,member_of_class,Oral SERDs are SERDs; they bind ER and promote its degradation as fulvestrant does but are given by mouth
 # Endocrine
-letrozole,target:aromatase,targets,
+letrozole,target:aromatase,targets,Nonsteroidal reversible aromatase inhibitor; blocks androgen-to-estrogen conversion so ER+ tumors lose their ligand (postmenopausal or ovarian-suppressed only)
 letrozole,class:aromatase_inhibitor,member_of_class,
 letrozole,modality:small_molecule,has_modality,
-anastrozole,target:aromatase,targets,
+anastrozole,target:aromatase,targets,Nonsteroidal reversible aromatase inhibitor (same mechanism as letrozole); blocks androgen-to-estrogen conversion so ER+ tumors lose their ligand
 anastrozole,class:aromatase_inhibitor,member_of_class,
 anastrozole,modality:small_molecule,has_modality,
-exemestane,target:aromatase,targets,
+exemestane,target:aromatase,targets,Steroidal AI; binds aromatase irreversibly and inactivates it so ER+ tumors lose their ligand (postmenopausal or ovarian-suppressed only)
 exemestane,class:aromatase_inhibitor,member_of_class,
 exemestane,modality:small_molecule,has_modality,
-tamoxifen,target:estrogen_receptor,targets,
+tamoxifen,target:estrogen_receptor,targets,SERM; competes with estrogen at the ER and antagonizes it in breast tissue while partially activating it in endometrium and bone; prodrug activated by CYP2D6; works at any menopausal status
 tamoxifen,class:serm,member_of_class,
 tamoxifen,modality:small_molecule,has_modality,
-fulvestrant,target:estrogen_receptor,targets,
+fulvestrant,target:estrogen_receptor,targets,Steroidal SERD; binds ER with no agonist activity and marks it for proteasomal degradation so ER protein falls; works at any menopausal status and partially against ESR1 mutants; IM only
 fulvestrant,class:serd,member_of_class,
 fulvestrant,modality:small_molecule,has_modality,
-elacestrant,target:estrogen_receptor,targets,
-elacestrant,class:serd,member_of_class,
+elacestrant,target:estrogen_receptor,targets,Nonsteroidal oral SERD; binds ER and promotes its degradation at oral exposures that clear ESR1-mutant receptors more completely than fulvestrant; weak in ESR1 wild-type disease
 elacestrant,class:oral_serd,member_of_class,
 elacestrant,modality:small_molecule,has_modality,
-imlunestrant,target:estrogen_receptor,targets,
-imlunestrant,class:serd,member_of_class,
+imlunestrant,target:estrogen_receptor,targets,Brain-penetrant nonsteroidal oral SERD; binds ER and promotes its degradation with no agonist activity; monotherapy benefit confined to ESR1-mutant disease; the abemaciclib combination is approved for ESR1-mutant disease only
 imlunestrant,class:oral_serd,member_of_class,
 imlunestrant,modality:small_molecule,has_modality,
-camizestrant,target:estrogen_receptor,targets,
-camizestrant,class:serd,member_of_class,
+camizestrant,target:estrogen_receptor,targets,Nonsteroidal oral SERD; binds ER and promotes its degradation with no agonist activity; potent against ESR1-mutant receptors
 camizestrant,class:oral_serd,member_of_class,
 camizestrant,modality:small_molecule,has_modality,
-goserelin,target:gnrh_receptor,targets,? agonist not inhibitor; 'targets' does not record direction
+goserelin,target:gnrh_receptor,targets,GnRH agonist; continuous pituitary stimulation desensitizes GnRH receptors so LH/FSH fall and ovarian estrogen production stops (reversible chemical menopause after an initial flare); 'targets' means acts on regardless of direction
 goserelin,class:ovarian_suppression,member_of_class,
-leuprolide,target:gnrh_receptor,targets,? agonist not inhibitor; 'targets' does not record direction
+goserelin,modality:peptide,has_modality,
+leuprolide,target:gnrh_receptor,targets,GnRH agonist; continuous pituitary stimulation desensitizes GnRH receptors so LH/FSH fall and ovarian estrogen production stops (reversible chemical menopause after an initial flare); 'targets' means acts on regardless of direction
 leuprolide,class:ovarian_suppression,member_of_class,
+leuprolide,modality:peptide,has_modality,
 # CDK4/6
-palbociclib,target:cdk4_6,targets,
+palbociclib,target:cdk4_6,targets,Selective reversible ATP-competitive CDK4/6 inhibitor; keeps Rb unphosphorylated so ER+ cells arrest at the G1-S checkpoint; cytostatic and requires functional Rb; paired with endocrine therapy
 palbociclib,class:cdk4_6_inhibitor,member_of_class,
 palbociclib,modality:small_molecule,has_modality,
-ribociclib,target:cdk4_6,targets,
+ribociclib,target:cdk4_6,targets,Selective reversible CDK4/6 inhibitor; keeps Rb unphosphorylated so ER+ cells arrest at G1-S; cytostatic and requires functional Rb; slightly more CDK4-selective than palbociclib
 ribociclib,class:cdk4_6_inhibitor,member_of_class,
 ribociclib,modality:small_molecule,has_modality,
-abemaciclib,target:cdk4_6,targets,
+abemaciclib,target:cdk4_6,targets,Selective reversible CDK4/6 inhibitor with greater CDK4 potency; keeps Rb unphosphorylated so ER+ cells arrest at G1-S; dosed continuously and has single-agent activity; requires functional Rb
 abemaciclib,class:cdk4_6_inhibitor,member_of_class,
 abemaciclib,modality:small_molecule,has_modality,
 # PI3K/AKT/mTOR
-alpelisib,target:pik3ca,targets,
+alpelisib,target:pik3ca,targets,Selective inhibitor of the PI3K p110-alpha subunit encoded by PIK3CA; shuts down the constitutively active mutant enzyme so PI3K-AKT-mTOR signaling stops; little activity in PIK3CA wild-type disease; hyperglycemia is on-target
 alpelisib,class:pi3k_inhibitor,member_of_class,
 alpelisib,modality:small_molecule,has_modality,
-inavolisib,target:pik3ca,targets,
+inavolisib,target:pik3ca,targets,Highly selective PI3K p110-alpha inhibitor that also triggers degradation of the mutant p110-alpha protein; spares wild-type more than alpelisib; stops PI3K-AKT-mTOR signaling in PIK3CA-mutant cells; hyperglycemia is on-target
 inavolisib,class:pi3k_inhibitor,member_of_class,
 inavolisib,modality:small_molecule,has_modality,
-capivasertib,target:akt,targets,
+capivasertib,target:akt,targets,ATP-competitive pan-AKT inhibitor (AKT1/2/3); blocks pathway output downstream of PI3K regardless of whether the driver is PIK3CA mutation or AKT1 mutation or PTEN loss; intermittent dosing for tolerability
 capivasertib,class:akt_inhibitor,member_of_class,
 capivasertib,modality:small_molecule,has_modality,
-everolimus,target:mtor,targets,
+everolimus,target:mtor,targets,Rapamycin analogue; binds FKBP12 and allosterically inhibits mTORC1 at the bottom of the PI3K-AKT-mTOR pathway; no mTORC2 inhibition and feedback reactivation of AKT limit its effect; no biomarker requirement
 everolimus,class:mtor_inhibitor,member_of_class,
 everolimus,modality:small_molecule,has_modality,
 # ADCs
-trastuzumab_deruxtecan,target:her2,targets,
-trastuzumab_deruxtecan,payload:deruxtecan,has_payload,
+trastuzumab_deruxtecan,target:her2,targets,ADC; trastuzumab antibody binds HER2 and is internalized; lysosomal cleavage releases the payload inside the cell; membrane-permeable payload kills neighboring HER2-low or HER2-negative cells (bystander effect); HER2 acts as a delivery address not a driver
+trastuzumab_deruxtecan,payload:deruxtecan,has_payload,Deruxtecan is an exatecan-derived topoisomerase-I inhibitor; traps TOP1 on DNA so replication forks collide and double-strand breaks kill dividing cells; membrane-permeable with a short half-life
 trastuzumab_deruxtecan,modality:adc,has_modality,
-datopotamab_deruxtecan,target:trop2,targets,
-datopotamab_deruxtecan,payload:deruxtecan,has_payload,
+datopotamab_deruxtecan,target:trop2,targets,ADC; antibody binds TROP2 which most breast cancers overexpress regardless of HR or HER2 status; internalized and lysosomally cleaved to release the payload with bystander effect; TROP2 is a delivery address not a driver; lower drug-to-antibody ratio than T-DXd
+datopotamab_deruxtecan,payload:deruxtecan,has_payload,Deruxtecan is the identical payload to T-DXd: exatecan-derived topoisomerase-I inhibitor that traps TOP1 on DNA and causes double-strand breaks; membrane-permeable; payload resistance acquired under T-DXd is expected to carry over
 datopotamab_deruxtecan,modality:adc,has_modality,
-sacituzumab_govitecan,target:trop2,targets,
-sacituzumab_govitecan,payload:sn38,has_payload,
+sacituzumab_govitecan,target:trop2,targets,ADC; hRS7 antibody binds TROP2; high drug-to-antibody ratio on a hydrolyzable linker releases SN-38 inside the cell and in the tumor microenvironment so there is bystander kill and irinotecan-like systemic exposure; TROP2 is a delivery address not a driver
+sacituzumab_govitecan,payload:sn38,has_payload,SN-38 is the active metabolite of irinotecan: a topoisomerase-I inhibitor that traps TOP1 on DNA and causes double-strand breaks; cleared by UGT1A1 so UGT1A1*28 raises toxicity; same payload class as deruxtecan but a different molecule
 sacituzumab_govitecan,modality:adc,has_modality,
-trastuzumab_emtansine,target:her2,targets,
-trastuzumab_emtansine,payload:dm1,has_payload,
+trastuzumab_emtansine,target:her2,targets,ADC; trastuzumab binds HER2 and is internalized; non-cleavable linker releases charged DM1-lysine that cannot cross membranes so there is no bystander effect; requires high uniform HER2 and is inactive in HER2-low disease
+trastuzumab_emtansine,payload:dm1,has_payload,DM1 (emtansine) is a maytansinoid that binds tubulin and blocks microtubule assembly arresting mitosis; non-permeable once released
 trastuzumab_emtansine,modality:adc,has_modality,
 # HER2 antibodies
-trastuzumab,target:her2,targets,
+trastuzumab,target:her2,targets,Monoclonal antibody binding HER2 domain IV; blocks HER2 signaling and recruits ADCC; active only in HER2-positive disease
 trastuzumab,class:her2_antibody,member_of_class,
 trastuzumab,modality:antibody,has_modality,
-pertuzumab,target:her2,targets,
+pertuzumab,target:her2,targets,Monoclonal antibody binding HER2 domain II; blocks HER2 dimerization with HER3; active only in HER2-positive disease and used with trastuzumab
 pertuzumab,class:her2_antibody,member_of_class,
 pertuzumab,modality:antibody,has_modality,
 # PARP
-olaparib,target:parp,targets,
+olaparib,target:parp,targets,PARP1/2 inhibitor; blocks single-strand break repair and traps PARP on DNA so double-strand breaks accumulate; lethal in cells lacking homologous recombination (BRCA1/2 mutant) and tolerated by normal cells (synthetic lethality)
 olaparib,class:parp_inhibitor,member_of_class,
 olaparib,modality:small_molecule,has_modality,
-talazoparib,target:parp,targets,
+talazoparib,target:parp,targets,PARP1/2 inhibitor with roughly 100-fold stronger PARP trapping than olaparib while catalytic inhibition is similar across the class; same synthetic lethality in cells lacking homologous recombination (BRCA1/2 mutant); stronger trapping drives both potency at 1 mg and heavier myelosuppression
 talazoparib,class:parp_inhibitor,member_of_class,
 talazoparib,modality:small_molecule,has_modality,
 # Chemotherapy (class level only)
-paclitaxel,class:taxane,member_of_class,
-docetaxel,class:taxane,member_of_class,
-nab_paclitaxel,class:taxane,member_of_class,
-doxorubicin,class:anthracycline,member_of_class,
-epirubicin,class:anthracycline,member_of_class,
-liposomal_doxorubicin,class:anthracycline,member_of_class,
-capecitabine,class:fluoropyrimidine,member_of_class,
-eribulin,class:microtubule_inhibitor,member_of_class,
-vinorelbine,class:microtubule_inhibitor,member_of_class,
-gemcitabine,class:antimetabolite,member_of_class,
-carboplatin,class:platinum,member_of_class,
-cyclophosphamide,class:alkylating_agent,member_of_class,
+paclitaxel,class:taxane,member_of_class,Taxane; binds beta-tubulin and stabilizes microtubules so mitosis arrests; standard first chemo for HR+ disease and one of the DB-06 comparator options (with capecitabine and nab-paclitaxel)
+paclitaxel,modality:small_molecule,has_modality,
+docetaxel,class:taxane,member_of_class,Taxane; binds beta-tubulin and stabilizes microtubules so mitosis arrests
+docetaxel,modality:small_molecule,has_modality,
+nab_paclitaxel,class:taxane,member_of_class,Albumin-bound paclitaxel; same tubulin-stabilizing mechanism without the Cremophor solvent so no steroid premedication and less hypersensitivity
+nab_paclitaxel,modality:small_molecule,has_modality,Small-molecule drug bound to albumin particles
+doxorubicin,class:anthracycline,member_of_class,Anthracycline; intercalates DNA and inhibits topoisomerase II causing double-strand breaks; cumulative cardiotoxicity limits lifetime dose
+doxorubicin,modality:small_molecule,has_modality,
+epirubicin,class:anthracycline,member_of_class,Anthracycline; intercalates DNA and inhibits topoisomerase II causing double-strand breaks; cumulative cardiotoxicity limits lifetime dose
+epirubicin,modality:small_molecule,has_modality,
+liposomal_doxorubicin,class:anthracycline,member_of_class,Liposomal doxorubicin; same topoisomerase II mechanism with liposomal delivery that reduces cardiotoxicity and allows use after conventional anthracycline
+liposomal_doxorubicin,modality:small_molecule,has_modality,Small-molecule drug in a liposomal formulation
+capecitabine,class:fluoropyrimidine,member_of_class,Fluoropyrimidine prodrug of 5-FU activated in tumor tissue; inhibits thymidylate synthase and blocks DNA synthesis; oral and the most common later-line chemo in HR+ disease
+capecitabine,modality:small_molecule,has_modality,
+eribulin,class:microtubule_inhibitor,member_of_class,Halichondrin-class microtubule inhibitor; binds tubulin plus-ends and blocks microtubule growth without stabilizing; mitosis arrests; the most common comparator in DB-04 and TROPiCS-02 and TROPION-Breast01 (not an option in DB-06)
+eribulin,modality:small_molecule,has_modality,
+vinorelbine,class:microtubule_inhibitor,member_of_class,Vinca alkaloid; binds tubulin and prevents microtubule polymerization so mitosis arrests; IV or oral
+vinorelbine,modality:small_molecule,has_modality,
+gemcitabine,class:antimetabolite,member_of_class,Nucleoside analogue antimetabolite; incorporated into DNA and inhibits ribonucleotide reductase so DNA synthesis stops
+gemcitabine,modality:small_molecule,has_modality,
+carboplatin,class:platinum,member_of_class,Platinum agent; forms DNA cross-links that block replication; particularly active in homologous-recombination-deficient (BRCA-mutant) tumors and prior platinum response predicts PARP-inhibitor response
+carboplatin,modality:small_molecule,has_modality,
+cyclophosphamide,class:alkylating_agent,member_of_class,Alkylating agent prodrug activated in the liver; cross-links DNA; mostly adjuvant in breast cancer and relevant as prior exposure
+cyclophosphamide,modality:small_molecule,has_modality,

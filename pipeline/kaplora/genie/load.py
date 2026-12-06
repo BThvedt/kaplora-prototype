@@ -1,0 +1,158 @@
+"""Cohort ETL: GENIE-shaped CSV files -> datasets, patients, events, lines.
+
+Deterministic, no LLM (docs/ingestion.md). Steps: read the files, transform
+each patient, build lines and outcomes, build the QA report, write.
+
+- One load is one `datasets` row carrying every rule version, the current
+  ontology version and the QA report. Everything else cites its dataset_id.
+- Drug names resolve against the `drugs` table, so the ontology version
+  recorded is the one used. Load the ontology first.
+- A load is immutable. Loading the same source, release and rule versions
+  again is refused, except for the synthetic source, where the earlier load
+  is deleted and replaced.
+- `events.provenance` is 'synthetic' for the synthetic source and left NULL
+  otherwise, until columns.py carries a registry/curated tag per column.
+- Not filled yet: lines.class_ids, lines.stop_reason, patients.birth_year,
+  patients.sequencing_day.
+
+Run from pipeline/:
+    uv run python -m kaplora.genie.load                      (synthetic files)
+    uv run python -m kaplora.genie.load --dir D --source genie_bpc --release brca_v1.0_public
+"""
+
+import argparse
+import logging
+from pathlib import Path
+
+import psycopg
+from psycopg.types.json import Jsonb
+
+from kaplora import diseases
+from kaplora.genie import drugs
+from kaplora.genie.qa import build_qa_report
+from kaplora.genie.read import read_patient_rows
+from kaplora.genie.synthetic import DEFAULT_OUT_DIR
+from kaplora.genie.transform import Loaded, transform_patient
+from kaplora.lines_build import DEFINITIONS, BuiltLine, build_lines
+from kaplora.ontology.load import database_url
+from kaplora.rules.endpoints import ENDPOINT_RULE_VERSION
+from kaplora.rules.lines import LINE_RULE_VERSION
+
+log = logging.getLogger(__name__)
+
+SYNTHETIC_SOURCE = "synthetic_genie"
+
+_OUTCOME_COLUMNS = ", ".join(f"{name}_days, {name}_event" for name in DEFINITIONS)
+
+
+def rule_versions(disease: str) -> dict[str, str]:
+    module = diseases.get(disease)
+    return {
+        "lines": LINE_RULE_VERSION,
+        "endpoints": ENDPOINT_RULE_VERSION,
+        "subtype": module.SUBTYPE_RULE_VERSION,
+        "advanced_disease": module.ADVANCED_DISEASE_RULE_VERSION,
+    }
+
+
+def _drug_index(conn: psycopg.Connection) -> dict[str, str]:
+    rows = conn.execute("SELECT drug_id, preferred_name, synonyms FROM drugs").fetchall()
+    if not rows:
+        raise ValueError("the drugs table is empty: load the ontology first")
+    return drugs.build_index(
+        [{"drug_id": d, "preferred_name": name, "synonyms": "|".join(syn)} for d, name, syn in rows]
+    )
+
+
+def _ontology_version(conn: psycopg.Connection) -> str:
+    row = conn.execute("SELECT version FROM ontology_versions WHERE is_current").fetchone()
+    if row is None:
+        raise ValueError("no current ontology version: load the ontology first")
+    return row[0]
+
+
+def _clear_earlier_load(conn: psycopg.Connection, source: str, release: str, rules: dict) -> None:
+    row = conn.execute(
+        "SELECT dataset_id FROM datasets WHERE source = %s AND release = %s AND rule_versions = %s",
+        (source, release, Jsonb(rules)),
+    ).fetchone()
+    if row is None:
+        return
+    if source != SYNTHETIC_SOURCE:
+        raise ValueError(
+            f"{source} {release} is already loaded with these rule versions "
+            f"(dataset_id {row[0]}); a load is never overwritten"
+        )
+    conn.execute("DELETE FROM datasets WHERE dataset_id = %s", row)  # cascades
+
+
+def _line_params(dataset_id: int, record_id: str, built: BuiltLine) -> tuple:
+    line = built.line
+    outcomes = []
+    for name in DEFINITIONS:
+        outcome = built.outcomes.get(name)
+        outcomes += [None, None] if outcome is None else [outcome.days, outcome.event]
+    return (dataset_id, record_id, line.line_no, line.setting, line.start_day, line.end_day,
+            line.drug_ids, line.regimen_ids, *outcomes, built.next_line_start_day)
+
+
+def load(
+    conn: psycopg.Connection, data_dir: Path, source: str, release: str, disease: str = "breast"
+) -> int:
+    """Load one release; return its dataset_id. Does NOT commit: the caller
+    commits, so a load is all or nothing."""
+    index = _drug_index(conn)
+    results = [transform_patient(rows, index, disease) for rows in read_patient_rows(data_dir)]
+    loaded = [r for r in results if isinstance(r, Loaded)]
+    lines = {
+        p.record_id: build_lines(p.events, p.advanced_disease_day, p.death_day, p.censor_day)
+        for p in loaded
+    }
+    report = build_qa_report(results, lines)
+    rules = rule_versions(disease)
+    provenance = "synthetic" if source == SYNTHETIC_SOURCE else None
+
+    _clear_earlier_load(conn, source, release, rules)
+    (dataset_id,) = conn.execute(
+        "INSERT INTO datasets (source, release, rule_versions, ontology_version, qa_report)"
+        " VALUES (%s, %s, %s, %s, %s) RETURNING dataset_id",
+        (source, release, Jsonb(rules), _ontology_version(conn), Jsonb(report)),
+    ).fetchone()
+    with conn.cursor() as cur:
+        cur.executemany(
+            "INSERT INTO patients (dataset_id, record_id, disease, institution, sex, age_dx,"
+            " stage_dx, histology, subtype, de_novo_metastatic, advanced_disease_day,"
+            " death_day, censor_day) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
+            [(dataset_id, p.record_id, p.disease, p.institution, p.sex, p.age_dx, p.stage_dx,
+              p.histology, Jsonb(p.subtype), p.de_novo_metastatic, p.advanced_disease_day,
+              p.death_day, p.censor_day) for p in loaded])
+        cur.executemany(
+            "INSERT INTO events (dataset_id, record_id, event_type, day, attributes, provenance)"
+            " VALUES (%s, %s, %s, %s, %s, %s)",
+            [(dataset_id, p.record_id, e.event_type, e.day, Jsonb(e.attributes), provenance)
+             for p in loaded for e in p.events])
+        cur.executemany(
+            "INSERT INTO lines (dataset_id, record_id, line_no, setting, start_day, end_day,"
+            f" drug_ids, regimen_ids, {_OUTCOME_COLUMNS}, next_line_start_day)"
+            " VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
+            [_line_params(dataset_id, record_id, built)
+             for record_id, record_lines in lines.items() for built in record_lines])
+    log.info("loaded %s %s as dataset_id %d: %d patients, %d skipped, %d metastatic lines",
+             source, release, dataset_id, report["patients_loaded"],
+             report["patients_skipped"], report["metastatic_lines"])
+    return dataset_id
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description="Load GENIE-shaped CSV files into Postgres.")
+    parser.add_argument("--dir", type=Path, default=DEFAULT_OUT_DIR)
+    parser.add_argument("--source", default=SYNTHETIC_SOURCE)
+    parser.add_argument("--release", default="dev")
+    args = parser.parse_args()
+    logging.basicConfig(level=logging.INFO, format="%(message)s")
+    with psycopg.connect(database_url()) as conn:  # commits on clean exit
+        load(conn, args.dir, args.source, args.release)
+
+
+if __name__ == "__main__":
+    main()

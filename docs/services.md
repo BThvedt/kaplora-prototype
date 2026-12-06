@@ -50,7 +50,7 @@ per record. Checks, each pass / fail / unknown with a reason:
   ontology at the current version, which the result records)
 - biomarker gating known and matching; pending → unknown, pointer to suggester
 - mechanism overlap between every prior drug the patient progressed on and the
-  candidate (shared target, pathway, payload, modality), weighted by
+  candidate (shared target, pathway, payload, class; walk rule in `stores.md`), weighted by
   progressed-on vs stopped-for-toxicity
 - setting sanity vs approved indication
 

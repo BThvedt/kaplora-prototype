@@ -1,0 +1,126 @@
+"""Hand-written synthetic patients, one per situation the ETL must handle.
+
+Made-up people. Nothing here comes from a real record. Each case names in
+`why` the one thing it exercises; keep cases minimal so a failure points at
+that thing.
+"""
+
+from kaplora.genie import values as v
+from kaplora.genie.synthetic_truth import Assessment, Drug, Met, Regimen, TruthPatient
+
+_D = v.DRUG_SOURCE_NAMES
+_PROG, _STABLE = v.STATUS_PROGRESSING, v.STATUS_STABLE
+
+
+def _reg(number: int, start: int, end: int | None, *drug_ids: str) -> Regimen:
+    """A regimen whose drugs all share one start and one end."""
+    return Regimen(number, tuple(Drug(_D.get(d, d), start, end) for d in drug_ids))
+
+
+def _patient(record_id: str, why: str, **changes: object) -> TruthPatient:
+    """The default patient: HR+/HER2-low (IHC 1+), stage II, alive at day 1500."""
+    fields: dict[str, object] = dict(
+        dx_day_from_birth=16000, stage=v.STAGE_II,
+        er=v.RECEPTOR_POSITIVE, pr=v.RECEPTOR_POSITIVE,
+        her2_ihc=v.IHC_1, her2_ish=v.ISH_NOT_DOCUMENTED,
+        her2_summary=v.HER2_SUMMARY_NEGATIVE, last_alive_day=1500,
+    )
+    return TruthPatient(record_id, why, **{**fields, **changes})
+
+
+_DE_NOVO = dict(stage=v.STAGE_IV, mets=(Met("bone", 0),))
+_LET_PALBO = ("letrozole", "palbociclib")
+
+CASES: tuple[TruthPatient, ...] = (
+    _patient(
+        "SYN-G01", "relapse on adjuvant endocrine therapy, then two metastatic lines",
+        mets=(Met("bone", 700),),
+        regimens=(_reg(1, 30, 700, "anastrozole"), _reg(2, 720, 1100, *_LET_PALBO),
+                  _reg(3, 1110, 1400, "fulvestrant")),
+        scans=(Assessment(900, _STABLE), Assessment(1090, _PROG), Assessment(1380, _PROG)),
+        expect_hr="positive", expect_her2="low", expect_metastatic_lines=2,
+    ),
+    _patient(
+        "SYN-G02", "HER2-low via IHC 2+ with ISH not amplified; de novo; still on line 1",
+        her2_ihc=v.IHC_2, her2_ish=v.ISH_NEGATIVE,
+        stage=v.STAGE_IV, mets=(Met("bone", 0), Met("liver", 0)),
+        regimens=(_reg(1, 20, None, *_LET_PALBO),), scans=(Assessment(200, _STABLE),),
+        expect_her2="low", expect_metastatic_lines=1,
+    ),
+    _patient(
+        "SYN-G03", "HER2 unknown: IHC 2+ with no ISH and no summary call",
+        her2_ihc=v.IHC_2, her2_summary=v.HER2_SUMMARY_UNKNOWN,
+        stage=v.STAGE_III, regimens=(_reg(1, 40, 900, "anastrozole"),),
+        expect_her2="unknown", expect_metastatic_lines=0,
+    ),
+    _patient("SYN-G04", "HER2 zero: IHC 0", her2_ihc=v.IHC_0, expect_her2="zero"),
+    _patient(
+        "SYN-G05", "HER2 positive: ISH amplified overrides IHC 1+",
+        her2_ish=v.ISH_POSITIVE, her2_summary=v.HER2_SUMMARY_POSITIVE,
+        expect_her2="positive",
+    ),
+    _patient(
+        "SYN-G06", "HR negative: ER and PR both negative",
+        er=v.RECEPTOR_NEGATIVE, pr=v.RECEPTOR_NEGATIVE, her2_ihc=v.IHC_0, **_DE_NOVO,
+        regimens=(_reg(1, 15, 300, "capecitabine"),),
+        expect_hr="negative", expect_her2="zero", expect_metastatic_lines=1,
+    ),
+    _patient(
+        "SYN-G07", "redacted trial drug: named Investigational Drug, end equals start",
+        **_DE_NOVO,
+        regimens=(_reg(1, 20, 400, "letrozole"), _reg(2, 420, 420, "investigational_redacted")),
+        scans=(Assessment(410, _PROG),), expect_metastatic_lines=2,
+    ),
+    _patient(
+        "SYN-G08", "drug name not in the ontology: becomes unresolved:<slug>",
+        **_DE_NOVO, regimens=(_reg(1, 20, 500, v.DRUG_NOT_IN_ONTOLOGY),),
+        expect_metastatic_lines=1,
+    ),
+    _patient(
+        "SYN-G09", "ovarian suppression: goserelin, under the guide's misspelt name",
+        **_DE_NOVO, regimens=(_reg(1, 20, 600, "goserelin", "exemestane"),),
+        expect_metastatic_lines=1,
+    ),
+    _patient(
+        "SYN-G10", "oncologist calls progression (day 300) before imaging does (day 400)",
+        **_DE_NOVO, regimens=(_reg(1, 20, 420, *_LET_PALBO),),
+        scans=(Assessment(300, _STABLE), Assessment(400, _PROG)),
+        visits=(Assessment(300, _PROG),), expect_metastatic_lines=1,
+    ),
+    _patient(
+        "SYN-G11", "undefined outcome: last known alive on the day line 1 starts",
+        **_DE_NOVO, regimens=(_reg(1, 200, None, "letrozole"),), last_alive_day=200,
+        expect_metastatic_lines=1,
+    ),
+    _patient(
+        "SYN-G12", "source error: a regimen starts after the recorded death day",
+        **_DE_NOVO, regimens=(_reg(1, 500, 520, "capecitabine"),),
+        death_day=480, last_alive_day=480,
+    ),
+    _patient(
+        "SYN-G13", "two index breast cancers: skipped",
+        index_cancer_count=2, expect_skip="multiple_index_cancers",
+    ),
+    _patient(
+        "SYN-G14", "diagnosis day missing: skipped",
+        dx_day_from_birth=None, expect_skip="missing_diagnosis_day",
+    ),
+    _patient(
+        "SYN-G15", "switch without progression: two regimens are one line",
+        **_DE_NOVO,
+        regimens=(_reg(1, 20, 200, *_LET_PALBO), _reg(2, 210, 800, "letrozole", "everolimus")),
+        scans=(Assessment(150, _STABLE), Assessment(500, _STABLE)),
+        expect_metastatic_lines=1,
+    ),
+    _patient(
+        "SYN-G16", "death on treatment with no recorded progression",
+        **_DE_NOVO, regimens=(_reg(1, 20, None, "fulvestrant"),),
+        scans=(Assessment(150, _STABLE),), death_day=260, last_alive_day=260,
+        expect_metastatic_lines=1,
+    ),
+    _patient(
+        "SYN-G17", "undocumented wording: ER text not in the synopsis, counted in QA",
+        er="Positive (weak)", pr=v.RECEPTOR_NEGATIVE,
+        expect_hr="unknown",  # one unreadable, one negative: cannot call it
+    ),
+)

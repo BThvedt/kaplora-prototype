@@ -36,7 +36,15 @@ ontology, produce a QA report. See docs/roadmap.md.
 
 - docker compose up -d          start Postgres
 - docker compose down -v        wipe and recreate (schema changes, Phase 1-2)
-- (pipeline and test commands added when pipeline/ exists)
+- cd pipeline && uv sync --extra dev                   install dependencies
+- cd pipeline && uv run pytest                         run tests; database tests
+                                                       skip, with a reason, if Postgres is down
+- cd pipeline && uv run python -m kaplora.ontology.load   load ontology/*.csv
+- cd pipeline && uv run python -m kaplora.genie.synthetic  write synthetic GENIE-shaped
+                                                       CSVs to data/synthetic_genie/
+- cd pipeline && uv run python -m kaplora.genie.load   load those CSVs (needs the
+                                                       ontology loaded first); for real files
+                                                       add --dir, --source and --release
 
 ## Conventions
 

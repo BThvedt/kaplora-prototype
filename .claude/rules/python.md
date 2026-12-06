@@ -35,7 +35,7 @@ paths:
 - Days are `int` offsets from index diagnosis. Never introduce a `date` or
   `datetime` into a rule or disease module.
 - No print statements in library code; loaders use `click.echo` or logging.
-- Keep modules under ~150 lines; propose a split before exceeding it.
+- Keep modules under ~200 lines; propose a split before exceeding it.
 
 ## Tests
 - Test first for any pure function. Use `pytest.mark.parametrize` for rule

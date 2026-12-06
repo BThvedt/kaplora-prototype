@@ -12,6 +12,7 @@ disagree, fix one in the same commit.
 | events.md | event contract (required attribute keys per type) | db/, pipeline/, api/ |
 | rules/lines.md | line-of-therapy rule lot-v1 | pipeline/kaplora/rules/ |
 | rules/endpoints.md | rwPFS rule rwpfs-v1 | pipeline/kaplora/rules/ |
+| rules/subtype.md | breast subtype rule breast-subtype-v2 (HR status, HER2 category) | pipeline/kaplora/diseases/ |
 | rules/advanced-disease.md | advanced-disease anchor rule adv-v1 | pipeline/kaplora/diseases/ |
 | rules/menopausal.md | menopausal status rule (planned, not implemented) | pipeline/kaplora/diseases/ |
 | ingestion.md | cohort ETL and evidence extraction pipeline, review queue | pipeline/, Drupal |

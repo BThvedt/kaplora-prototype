@@ -9,7 +9,7 @@ CREATE TABLE datasets (
   loaded_at             timestamptz NOT NULL DEFAULT now(),
   rule_versions         jsonb NOT NULL,         -- every rule version used, e.g.
                                                 -- {"lines": "lot-v1", "endpoints": "rwpfs-v1",
-                                                --  "subtype": "breast-subtype-v1",
+                                                --  "subtype": "breast-subtype-v2",
                                                 --  "advanced_disease": "adv-v1"}
   ontology_version      text,                   -- FK to ontology_versions, added in 006
   qa_report             jsonb,

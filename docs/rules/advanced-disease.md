@@ -36,8 +36,9 @@ diagnosis). Output is the day the disease became advanced, or None if never.
 ## Known limitations
 
 - Stage IV is recognized by an exact match on "stage iv" after trimming and
-  lower-casing. VERIFY against the real GENIE stage values when the headers
-  are inspected; a value such as "Stage IVA" would not match.
+  lower-casing. The public Variable Synopsis lists the value as `Stage IV`;
+  confirm against the real files, since a value such as "Stage IVA" would
+  not match.
 - A non-stage-IV patient with `dmets_at_dx` true is contradictory input.
   Rule 3 applies and nothing raises; QA should count these.
 - A negative `first_dmets_day` (metastasis recorded before the index

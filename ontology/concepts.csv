@@ -1,8 +1,10 @@
+# Lines starting with # are skipped by the loader. Conventions: docs/ontology-seed.md.
+# The concept_id prefix must match concept_type (drug_class uses the prefix class:). No commas inside a cell.
 concept_id,concept_type,name,notes
 # Targets
 target:aromatase,target,Aromatase (CYP19A1),Enzyme that makes estrogen from androgens
 target:estrogen_receptor,target,Estrogen receptor alpha (ESR1),
-target:gnrh_receptor,target,GnRH receptor,Pituitary receptor; continuous agonism shuts down ovarian estrogen production
+target:gnrh_receptor,target,GnRH receptor,Pituitary receptor; continuous agonism shuts down ovarian estrogen production. 'targets' means acts on regardless of direction: goserelin and leuprolide are agonists
 target:cdk4_6,target,CDK4 and CDK6,One concept for both kinases; every approved inhibitor hits both
 target:pik3ca,target,PI3K alpha (PIK3CA / p110-alpha),
 target:akt,target,AKT (AKT1/2/3),
@@ -15,15 +17,16 @@ pathway:estrogen_signaling,pathway,Estrogen signaling,
 pathway:cell_cycle,pathway,Cell cycle (CDK4/6-RB axis),
 pathway:pi3k_akt_mtor,pathway,PI3K/AKT/mTOR,
 pathway:dna_damage_response,pathway,DNA damage response,
-# Payloads. ? concept_type 'payload' is not in the CHECK in db/006_ontology.sql
+# Payloads
 payload:deruxtecan,payload,Deruxtecan (DXd),Exatecan derivative
 payload:sn38,payload,SN-38,Active metabolite of irinotecan
 payload:dm1,payload,DM1 (emtansine / mertansine),Maytansinoid
 # Payload classes
-payload_class:top1_inhibitor,payload_class,Topoisomerase I inhibitor payload,
-payload_class:microtubule_inhibitor,payload_class,Microtubule inhibitor payload,Separate concept from class:microtubule_inhibitor
-# Modalities
+payload_class:top1_payload,payload_class,Topoisomerase I inhibitor payload,
+payload_class:microtubule_payload,payload_class,Microtubule inhibitor payload,Separate concept from class:microtubule_inhibitor; both are members of class:microtubule_agent
+# Modalities. Loaded but not followed by the mechanism-overlap walk
 modality:small_molecule,modality,Small molecule,
+modality:peptide,modality,Peptide,GnRH analogues
 modality:antibody,modality,Monoclonal antibody,
 modality:adc,modality,Antibody-drug conjugate,
 # Drug classes
@@ -37,11 +40,12 @@ class:pi3k_inhibitor,drug_class,PI3K inhibitor,
 class:akt_inhibitor,drug_class,AKT inhibitor,
 class:mtor_inhibitor,drug_class,mTOR inhibitor,
 class:parp_inhibitor,drug_class,PARP inhibitor,
-class:taxane,drug_class,Taxane,Microtubule stabilizers; kept apart from class:microtubule_inhibitor
+class:taxane,drug_class,Taxane,Microtubule stabilizers; member of class:microtubule_agent
 class:anthracycline,drug_class,Anthracycline,
-class:fluoropyrimidine,drug_class,Fluoropyrimidine,
-class:microtubule_inhibitor,drug_class,Non-taxane microtubule inhibitor,Eribulin and vinca alkaloids
-class:antimetabolite,drug_class,Antimetabolite,
+class:fluoropyrimidine,drug_class,Fluoropyrimidine,Member of class:antimetabolite
+class:microtubule_inhibitor,drug_class,Non-taxane microtubule inhibitor,Eribulin and vinca alkaloids; member of class:microtubule_agent
+class:microtubule_agent,drug_class,Microtubule-targeting agent,Parent class: taxanes; non-taxane microtubule inhibitors; microtubule-inhibitor ADC payloads
+class:antimetabolite,drug_class,Antimetabolite,Parent of class:fluoropyrimidine
 class:platinum,drug_class,Platinum agent,
 class:alkylating_agent,drug_class,Alkylating agent,
 class:her2_antibody,drug_class,HER2 monoclonal antibody,

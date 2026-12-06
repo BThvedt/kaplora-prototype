@@ -1,47 +1,50 @@
+# Lines starting with # are skipped by the loader. Conventions: docs/ontology-seed.md.
+# synonyms is a list: pipe-separated with no spaces around the pipe (Femara|CGS 20267). No short abbreviations. No commas inside a cell.
+# route is the primary route in breast cancer regimens; some drugs have other forms (see notes).
 drug_id,preferred_name,rxnorm_cui,ncit_code,synonyms,route,notes
 # Endocrine
 letrozole,letrozole,,,Femara|CGS 20267,oral,Non-steroidal aromatase inhibitor
 anastrozole,anastrozole,,,Arimidex|ZD1033,oral,Non-steroidal aromatase inhibitor
 exemestane,exemestane,,,Aromasin|FCE 24304,oral,Steroidal (irreversible) aromatase inhibitor
-tamoxifen,tamoxifen,,,Nolvadex|Soltamox|tamoxifen citrate|TAM,oral,
-fulvestrant,fulvestrant,,,Faslodex|ICI 182780,im,Injectable SERD
-elacestrant,elacestrant,,,Orserdu|RAD1901|elacestrant dihydrochloride,oral,
-imlunestrant,imlunestrant,,,Inluriyo|LY3484356|imlunestrant tosylate,oral,? brand name and salt form to confirm
-camizestrant,camizestrant,,,AZD9833,oral,? no brand name known to me; check approval status
+tamoxifen,tamoxifen,,,Nolvadex|Soltamox|tamoxifen citrate,oral,
+fulvestrant,fulvestrant,,,Faslodex|ICI 182780|ICI182780,im,Injectable SERD
+elacestrant,elacestrant,,,Orserdu|RAD1901|elacestrant dihydrochloride,oral,FDA 2023-01-27 for ESR1-mutant disease after endocrine therapy
+imlunestrant,imlunestrant,,,Inluriyo|LY3484356|imlunestrant tosylate,oral,Tosylate salt (1:1); FDA 2025-09 monotherapy and 2026-09-18 with abemaciclib; both ESR1-mutant only
+camizestrant,camizestrant,,,Etcamah|AZD9833,oral,FDA accelerated approval 2026-09-04; first-line switch on emergent ESR1 mutation while continuing the CDK4/6 inhibitor
 goserelin,goserelin,,,Zoladex|goserelin acetate,sc,Subcutaneous implant
-leuprolide,leuprolide,,,Lupron|Lupron Depot|Eligard|leuprorelin|leuprolide acetate|leuprorelin acetate,im,Lupron Depot is intramuscular; Eligard is subcutaneous
+leuprolide,leuprolide,,,Lupron|Lupron Depot|Eligard|leuprorelin|leuprolide acetate|leuprorelin acetate,im,Lupron Depot is intramuscular; Eligard is subcutaneous; leuprorelin is the INN outside the US
 # CDK4/6
 palbociclib,palbociclib,,,Ibrance|PD-0332991|PD 0332991,oral,
 ribociclib,ribociclib,,,Kisqali|LEE011|ribociclib succinate,oral,
-abemaciclib,abemaciclib,,,Verzenio|Verzenios|LY2835219,oral,
+abemaciclib,abemaciclib,,,Verzenio|Verzenios|LY2835219,oral,Verzenios is the EU brand
 # PI3K/AKT/mTOR
 alpelisib,alpelisib,,,Piqray|BYL719|Vijoice,oral,Vijoice is the non-oncology brand
-inavolisib,inavolisib,,,Itovebi|GDC-0077,oral,
-capivasertib,capivasertib,,,Truqap|AZD5363,oral,
+inavolisib,inavolisib,,,Itovebi|GDC-0077|RG6114,oral,FDA 2024-10 first-line triplet for PIK3CA-mutant early-relapse disease
+capivasertib,capivasertib,,,Truqap|AZD5363,oral,FDA 2023-11 with fulvestrant for PIK3CA/AKT1/PTEN-altered disease
 everolimus,everolimus,,,Afinitor|Afinitor Disperz|RAD001|Zortress,oral,Zortress is the transplant brand
 # ADCs
-trastuzumab_deruxtecan,trastuzumab deruxtecan,,,Enhertu|T-DXd|DS-8201|DS-8201a|fam-trastuzumab deruxtecan-nxki|fam-trastuzumab deruxtecan,iv,
-datopotamab_deruxtecan,datopotamab deruxtecan,,,Datroway|Dato-DXd|DS-1062|DS-1062a|datopotamab deruxtecan-dlnk,iv,
-sacituzumab_govitecan,sacituzumab govitecan,,,Trodelvy|SG|IMMU-132|sacituzumab govitecan-hziy,iv,
-trastuzumab_emtansine,trastuzumab emtansine,,,Kadcyla|T-DM1|ado-trastuzumab emtansine,iv,
+trastuzumab_deruxtecan,trastuzumab deruxtecan,,,Enhertu|T-DXd|DS-8201|DS-8201a|fam-trastuzumab deruxtecan-nxki|fam-trastuzumab deruxtecan,iv,HER2-low 2022-08 (DB-04); HR+ HER2-low/ultralow after endocrine therapy 2025-01 (DB-06)
+datopotamab_deruxtecan,datopotamab deruxtecan,,,Datroway|Dato-DXd|DS-1062|DS-1062a|datopotamab deruxtecan-dlnk,iv,FDA 2025-01-17 HR+/HER2-negative after endocrine therapy and chemotherapy
+sacituzumab_govitecan,sacituzumab govitecan,,,Trodelvy|IMMU-132|sacituzumab govitecan-hziy,iv,FDA 2023-02-03 HR+/HER2-negative after endocrine therapy and two further systemic therapies
+trastuzumab_emtansine,trastuzumab emtansine,,,Kadcyla|T-DM1|ado-trastuzumab emtansine,iv,HER2-positive only; no bystander effect
 # HER2 antibodies
-trastuzumab,trastuzumab,,,Herceptin|Herceptin Hylecta|Ogivri|Kanjinti|Trazimera|Herzuma|Ontruzant|trastuzumab-dkst|trastuzumab-anns|trastuzumab-qyyp|trastuzumab-pkrb|trastuzumab-dttb,iv,Synonyms include US biosimilars; Herceptin Hylecta is subcutaneous
-pertuzumab,pertuzumab,,,Perjeta,iv,
+trastuzumab,trastuzumab,,,Herceptin|Herceptin Hylecta|Ogivri|Kanjinti|Trazimera|Herzuma|Ontruzant|trastuzumab-dkst|trastuzumab-anns|trastuzumab-qyyp|trastuzumab-pkrb|trastuzumab-dttb,iv,Synonyms include US biosimilars; Herceptin Hylecta is subcutaneous; HER2-positive only
+pertuzumab,pertuzumab,,,Perjeta,iv,HER2-positive only
 # PARP
-olaparib,olaparib,,,Lynparza|AZD2281,oral,
-talazoparib,talazoparib,,,Talzenna|BMN 673|talazoparib tosylate,oral,
+olaparib,olaparib,,,Lynparza|AZD2281|KU-0059436,oral,Germline BRCA-mutant HER2-negative disease
+talazoparib,talazoparib,,,Talzenna|BMN 673|talazoparib tosylate,oral,Germline BRCA-mutant HER2-negative disease
 # Chemotherapy
 paclitaxel,paclitaxel,,,Taxol,iv,
 docetaxel,docetaxel,,,Taxotere,iv,
 nab_paclitaxel,nab-paclitaxel,,,Abraxane|albumin-bound paclitaxel|paclitaxel protein-bound|paclitaxel albumin-bound|nab paclitaxel,iv,
 doxorubicin,doxorubicin,,,Adriamycin|doxorubicin hydrochloride|doxorubicin HCl,iv,
 epirubicin,epirubicin,,,Ellence|epirubicin hydrochloride,iv,
-liposomal_doxorubicin,pegylated liposomal doxorubicin,,,Doxil|Caelyx|Lipodox|PLD|liposomal doxorubicin|doxorubicin liposomal|doxorubicin hydrochloride liposome,iv,
+liposomal_doxorubicin,pegylated liposomal doxorubicin,,,Doxil|Caelyx|Lipodox|liposomal doxorubicin|doxorubicin liposomal|doxorubicin hydrochloride liposome,iv,
 capecitabine,capecitabine,,,Xeloda,oral,
 eribulin,eribulin,,,Halaven|eribulin mesylate,iv,
 vinorelbine,vinorelbine,,,Navelbine|vinorelbine tartrate,iv,An oral form exists outside the US
 gemcitabine,gemcitabine,,,Gemzar|gemcitabine hydrochloride|gemcitabine HCl,iv,
-carboplatin,carboplatin,,,Paraplatin|CBDCA,iv,
-cyclophosphamide,cyclophosphamide,,,Cytoxan|Neosar|CTX,iv,Also given orally
+carboplatin,carboplatin,,,Paraplatin,iv,
+cyclophosphamide,cyclophosphamide,,,Cytoxan|Neosar,iv,Also given orally
 # Placeholder
 investigational_redacted,investigational drug (redacted),,,,,GENIE redacts investigational drug names

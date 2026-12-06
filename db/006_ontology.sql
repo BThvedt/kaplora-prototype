@@ -13,9 +13,9 @@ CREATE TABLE drugs (
 );
 
 CREATE TABLE concepts (
-  concept_id   text PRIMARY KEY,                -- e.g. 'pathway:pi3k_akt_mtor', 'payload:top1'
+  concept_id   text PRIMARY KEY,                -- e.g. 'pathway:pi3k_akt_mtor', 'payload:deruxtecan'
   concept_type text NOT NULL CHECK (concept_type IN
-                 ('target','pathway','payload_class','drug_class','regimen','modality')),
+                 ('target','pathway','payload','payload_class','drug_class','regimen','modality')),
   name         text NOT NULL,
   notes        text
 );

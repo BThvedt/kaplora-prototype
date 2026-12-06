@@ -5,11 +5,17 @@ Pure functions only. Inputs are raw source values (already looked up through
 the column map); outputs are derived categories stored in separate columns.
 Any logic change bumps SUBTYPE_RULE_VERSION (subtype) or
 ADVANCED_DISEASE_RULE_VERSION (anchor day) and needs a new dataset load.
+
+breast-subtype-v2: receptor fields are read with GENIE BPC's documented
+wording ("Positive/elevated", "Negative not amplified", ...) as well as the
+bare words. The list is exact: wording not on it counts as missing, so new
+source wording shows up as "unknown" (and in the load's QA report) instead
+of being guessed at.
 """
 
 import re
 
-SUBTYPE_RULE_VERSION = "breast-subtype-v1"
+SUBTYPE_RULE_VERSION = "breast-subtype-v2"
 ADVANCED_DISEASE_RULE_VERSION = "adv-v1"
 
 # Metastatic sites counted as visceral disease. Bone is not visceral.
@@ -19,12 +25,33 @@ VISCERAL_SITES = frozenset({"liver", "lung", "brain", "pleura", "peritoneum", "a
 _IHC_SCORE = re.compile(r"(?<!\d)([0-3])(?!\d)")
 
 
+# Wording that states a result, lower-cased. Covers the ER/PR, HER2 ISH and
+# HER2 summary fields. Everything else (borderline, equivocal, test not done,
+# unknown, or wording never seen before) is not a result.
+_POSITIVE_WORDING = frozenset({
+    "positive",
+    "positive/elevated",  # ER, PR
+    "positive [amplified]",  # HER2 ISH
+    "positive/elevated/amplified",  # HER2 summary
+})
+_NEGATIVE_WORDING = frozenset({
+    "negative",
+    "negative/normal",  # ER, PR
+    "negative not amplified",  # HER2 ISH
+    "negative/normal within normal limits",  # HER2 summary
+})
+
+
 def _status(raw: str | None) -> str | None:
-    """Normalise a Positive/Negative field. Anything else counts as missing."""
+    """Read a receptor field as positive or negative. Anything else is missing."""
     if raw is None:
         return None
     value = raw.strip().lower()
-    return value if value in ("positive", "negative") else None
+    if value in _POSITIVE_WORDING:
+        return "positive"
+    if value in _NEGATIVE_WORDING:
+        return "negative"
+    return None
 
 
 def _ihc_score(raw: str | None) -> int | None:
