@@ -41,6 +41,11 @@ disease's visceral sites.
    for the line starting here.
 9. `disease_features` comes from the disease module; empty when no disease
    hook is given.
+10. `tm_slope_90d` is the tumor-marker trend as of the day
+    (`marker-slope.md`), over the disease's markers.
+11. `subtype` is the patient's receptor keys plus keys the disease module
+    derives as of the day (breast: menopausal status and its basis,
+    `menopausal.md`).
 
 A drug's classes are every drug class and payload class reachable through
 `member_of_class` and `has_payload` edges at any depth. The payload itself
@@ -78,8 +83,6 @@ is not a class.
 - `disease_features` comes from the disease module's `decision_features`
   hook, which is handed the subtype, the advanced-disease day and the prior
   lines as plain values (breast: `endocrine-resistance.md`).
-- Not derived yet: `tm_slope_90d`, and menopausal status in `subtype`
-  (`menopausal.md`).
 - Every earlier metastatic line ended in a progression by construction of
   the line rule, so "progressed on" cannot be false for a whole line, only
   for individual drugs in it.

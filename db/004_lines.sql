@@ -12,7 +12,7 @@ CREATE TABLE lines (
   class_ids         text[] NOT NULL DEFAULT '{}',   -- derived: classes via ontology edges
   regimen_ids       text[] NOT NULL DEFAULT '{}',   -- source regimen ids merged into this line
   stop_reason       text CHECK (stop_reason IS NULL OR stop_reason IN
-                      ('progression','toxicity','other','completed','ongoing')),  -- NULL = not recorded
+                      ('progression','death','toxicity','other','completed','ongoing')),  -- NULL = not recorded
   -- rwPFS under the four PRISSMM definitions (docs/rules/endpoints.md)
   pfs_i_days        int,  pfs_i_event        boolean,
   pfs_m_days        int,  pfs_m_event        boolean,

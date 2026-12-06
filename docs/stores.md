@@ -10,7 +10,8 @@ downstream reads unversioned data.
   `rule_versions` holds every rule version the load used, e.g.
   `{"lines": "lot-v1", "endpoints": "rwpfs-v1", "subtype":
   "breast-subtype-v2", "advanced_disease": "adv-v1", "decision_points":
-  "dp-v1", "endocrine_resistance": "endo-res-v1"}`. Unique on (source,
+  "dp-v1", "endocrine_resistance": "endo-res-v1", "marker_slope":
+  "tm-slope-v1", "menopausal": "meno-v1", "stop_reason": "stop-v1"}`. Unique on (source,
   release, rule_versions). `ontology_version` references
   `ontology_versions`.
 - `patients`: (`dataset_id`, `record_id`) PK. `disease`, `institution`,
@@ -43,7 +44,7 @@ downstream reads unversioned data.
   later, so every column is derived. This is what the matcher trains on.
   - `subtype` here is the patient's subtype as of the decision point: the
     receptor keys from `patients.subtype` plus the derived menopausal status
-    and its basis (`rules/menopausal.md`, planned). `patients.subtype` holds
+    and its basis (`rules/menopausal.md`). `patients.subtype` holds
     receptor keys only.
   - `prior_drug_ids` and `prior_class_ids` mean ever, in any setting, and
     include adjuvant treatment. `exposures_by_class` says where: per class,

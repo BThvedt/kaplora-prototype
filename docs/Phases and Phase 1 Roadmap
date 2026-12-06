@@ -102,7 +102,7 @@ Test suggester, explanations, evidence vectors, automated ingestion, replay	5
 Review queue (Drupal), parsed intake, forest weights, governance	6
 
 
-Current Phase: Phase 1, step 9
+Current Phase: Phase 1, step 9 (blocked on data access; step 10 done against synthetic files)
 
 Done
 
@@ -120,6 +120,7 @@ Also done: the docs/ set, including the rule docs under docs/rules/.
 Remaining, in order
 
 9. (You are here.) GENIE access: Synapse account, data-use terms, download the nine files, inspect headers, resolve the VERIFY column names. Also confirm which presentation fields exist (clinical and pathologic T/N/M, laterality, any surgery record) and move the confirmed keys from “Planned additions” in docs/events.md into the contract.
-   Blocked on Synapse approval (2026-12-06). Column names and value wording have been read from the public data guide and variable synopsis; still to do with real files: confirm headers and values. Step 10 proceeds meanwhile against synthetic GENIE-shaped files (see docs/decisions.md).
-10. The ETL: patient and event emission, drug resolution, line assignment, per-line rwPFS, decision_points build. The biggest step; it’s plumbing the tested rules to real columns. Load adjuvant treatment end days properly; endocrine resistance at relapse is derived from them. The decision_points build includes the menopausal-status derivation (docs/rules/menopausal.md, planned; tests first).
+   Blocked on Synapse approval (2026-12-06). Column names and value wording have been read from the public data guide and variable synopsis; still to do with real files: confirm headers and values. Step 10 proceeds meanwhile against synthetic GENIE-shaped files (see docs/decisions.md). Also with the real files: revisit the tumor-marker slope window (the two deferred options in docs/rules/marker-slope.md), using the QA counts of decision points with no slope.
+10. The ETL: patient and event emission, drug resolution, line assignment, per-line rwPFS, decision_points build. The biggest step; it’s plumbing the tested rules to real columns. Load adjuvant treatment end days properly; endocrine resistance at relapse is derived from them. The decision_points build includes the menopausal-status derivation (docs/rules/menopausal.md).
+   Done against synthetic GENIE-shaped files (2026-12-06): reader, transform, loader and QA report in kaplora/genie/; lines with rwPFS and stop reason (stop-v1); decision points (dp-v1) with exposures by class, endocrine resistance (endo-res-v1), menopausal status (meno-v1) and tumor-marker slope (tm-slope-v1). Not yet run on real data. What is unverified, what to check with the real files and what is not built: docs/open-items.md.
 11. Validation against the genieBPC R package on a sample; document disagreements. QA report and the milestone query: HR+/HER2-low metastatic patients with ≥2 lines and their line-level PFS, pinned dataset_id.

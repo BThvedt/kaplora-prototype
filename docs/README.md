@@ -7,6 +7,7 @@ disagree, fix one in the same commit.
 |---|---|---|
 | architecture.md | component map, data flow, boundaries | anything |
 | roadmap.md | phases, milestones, what comes online when | planning |
+| open-items.md | after step 10: what to verify, what to check with real GENIE files, what is not built | planning, step 9 |
 | data-sources.md | GENIE BPC, cBioPortal, ClinicalTrials.gov, openFDA, literature | pipeline/, ingestion |
 | stores.md | Postgres schema: timelines, evidence, ontology | db/, pipeline/, api/ |
 | events.md | event contract (required attribute keys per type) | db/, pipeline/, api/ |
@@ -16,7 +17,9 @@ disagree, fix one in the same commit.
 | rules/advanced-disease.md | advanced-disease anchor rule adv-v1 | pipeline/kaplora/diseases/ |
 | rules/decision-points.md | decision-point rule dp-v1 (prior therapy, progressed on, known as of the day) | pipeline/kaplora/ |
 | rules/endocrine-resistance.md | breast endocrine resistance rule endo-res-v1 | pipeline/kaplora/diseases/ |
-| rules/menopausal.md | menopausal status rule (planned, not implemented) | pipeline/kaplora/diseases/ |
+| rules/marker-slope.md | tumor-marker slope rule tm-slope-v1 | pipeline/kaplora/rules/ |
+| rules/stop-reason.md | stop reason rule stop-v1 | pipeline/kaplora/rules/ |
+| rules/menopausal.md | menopausal status rule meno-v1 | pipeline/kaplora/diseases/ |
 | ingestion.md | cohort ETL and evidence extraction pipeline, review queue | pipeline/, Drupal |
 | services.md | decision point, audit, matcher, test suggester | api/ |
 | api.md | endpoints, provenance envelope, replay | api/, web/ |
