@@ -56,6 +56,7 @@ def test_dataset_row_cites_rule_and_ontology_versions(conn, dataset_id):
     assert rules == {
         "lines": "lot-v1", "endpoints": "rwpfs-v1",
         "subtype": "breast-subtype-v2", "advanced_disease": "adv-v1",
+        "decision_points": "dp-v1", "endocrine_resistance": "endo-res-v1",
     }
     assert ontology == _one(conn, "SELECT version FROM ontology_versions WHERE is_current")[0]
     assert (qa["patients_loaded"], qa["patients_skipped"]) == (15, 2)
@@ -104,6 +105,57 @@ def test_lines_carry_all_four_outcomes(conn, dataset_id):
         (2, "metastatic", 1110, 1400, ["fulvestrant"], ["3"],
          270, True, 390, False, 270, True, 390, False, None),
     ]
+
+
+def test_lines_carry_their_classes(conn, dataset_id):
+    rows = dict(conn.execute(
+        "SELECT line_no, class_ids FROM lines"
+        " WHERE dataset_id = %s AND record_id = 'SYN-G01'", (dataset_id,)))
+    assert rows == {
+        0: ["class:aromatase_inhibitor"],
+        1: ["class:aromatase_inhibitor", "class:cdk4_6_inhibitor"],
+        2: ["class:serd"],
+    }
+
+
+def test_decision_points_are_written_for_metastatic_lines(conn, dataset_id):
+    assert _one(conn, "SELECT count(*) FROM decision_points WHERE dataset_id = %s", dataset_id)[0] == 13
+    row = _one(
+        conn,
+        "SELECT as_of_day, days_since_advanced, prior_drug_ids, prior_class_ids,"
+        " progressed_on_classes, exposures_by_class, prior_line_pfs_days, subtype,"
+        " met_sites, visceral, treated_with_drug_ids,"
+        " outcome_pfs_i_or_m_days, outcome_pfs_i_or_m_event"
+        " FROM decision_points WHERE dataset_id = %s AND record_id = 'SYN-G01' AND line_no = 2",
+        dataset_id)
+    ai, cdk = "class:aromatase_inhibitor", "class:cdk4_6_inhibitor"
+    assert row == (
+        1110, 410, ["anastrozole", "letrozole", "palbociclib"], [ai, cdk], [ai, cdk],
+        {ai: {"settings": ["adjuvant", "metastatic"], "last_line_no": 1, "progressed_on": True},
+         cdk: {"settings": ["metastatic"], "last_line_no": 1, "progressed_on": True}},
+        370, {"hr": "positive", "her2": "low"}, ["bone"], False, ["fulvestrant"], 270, True,
+    )
+
+
+def test_decision_point_disease_features(conn, dataset_id):
+    rows = dict(conn.execute(
+        "SELECT line_no, disease_features FROM decision_points"
+        " WHERE dataset_id = %s AND record_id = 'SYN-G01'", (dataset_id,)))
+    assert rows[1]["endocrine_resistance"] == "primary"
+    assert rows[2] == {
+        "endocrine_resistance": "secondary",
+        "endocrine_resistance_basis": "progression_after_6_months_of_metastatic_et",
+        "endocrine_resistance_classes": ["class:aromatase_inhibitor"],
+    }
+
+
+def test_decision_point_biomarkers_known(conn, dataset_id):
+    (known,) = _one(
+        conn,
+        "SELECT biomarkers_known FROM decision_points"
+        " WHERE dataset_id = %s AND record_id = 'SYN-G02' AND line_no = 1", dataset_id)
+    assert known["HER2"]["ihc"] == "Score of 2+"
+    assert known["ER"] == {"value": "Positive/elevated", "sample_day": 0, "specimen": "primary"}
 
 
 def test_undefined_outcome_is_null_in_both_columns(conn, dataset_id):

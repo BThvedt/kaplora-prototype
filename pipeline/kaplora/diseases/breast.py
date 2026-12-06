@@ -15,8 +15,31 @@ of being guessed at.
 
 import re
 
+from kaplora.diseases.breast_endocrine import (  # part of this disease module
+    ENDOCRINE_CLASSES,
+    ENDOCRINE_RESISTANCE_RULE_VERSION,
+    endocrine_resistance,
+)
+from kaplora.timeline import PriorLine
+
 SUBTYPE_RULE_VERSION = "breast-subtype-v2"
 ADVANCED_DISEASE_RULE_VERSION = "adv-v1"
+
+# Versions of the rules behind decision_features, recorded with each load.
+FEATURE_RULE_VERSIONS = {"endocrine_resistance": ENDOCRINE_RESISTANCE_RULE_VERSION}
+
+__all__ = [
+    "ADVANCED_DISEASE_RULE_VERSION", "ENDOCRINE_CLASSES", "ENDOCRINE_RESISTANCE_RULE_VERSION",
+    "FEATURE_RULE_VERSIONS", "SUBTYPE_RULE_VERSION", "VISCERAL_SITES",
+    "advanced_disease_day", "decision_features", "derive_subtype", "endocrine_resistance",
+]
+
+
+def decision_features(
+    subtype: dict[str, str], advanced_disease_day: int | None, prior_lines: list[PriorLine]
+) -> dict:
+    """Disease-specific features at a decision point (decision_points.disease_features)."""
+    return endocrine_resistance(subtype.get("hr", "unknown"), advanced_disease_day, prior_lines)
 
 # Metastatic sites counted as visceral disease. Bone is not visceral.
 VISCERAL_SITES = frozenset({"liver", "lung", "brain", "pleura", "peritoneum", "adrenal"})

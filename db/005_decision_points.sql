@@ -11,6 +11,7 @@ CREATE TABLE decision_points (
   prior_drug_ids             text[] NOT NULL DEFAULT '{}',
   prior_class_ids            text[] NOT NULL DEFAULT '{}',
   progressed_on_classes      text[] NOT NULL DEFAULT '{}',  -- classes with a progression event on that line
+  exposures_by_class         jsonb NOT NULL DEFAULT '{}',   -- {class_id: {settings: [adjuvant|metastatic], last_line_no, progressed_on}}
   prior_line_pfs_days        int,               -- pfs_i_or_m of line_no - 1
   subtype                    jsonb NOT NULL DEFAULT '{}',   -- receptor keys from patients.subtype plus menopausal status as of this point; hard-filter keys
   disease_features           jsonb NOT NULL DEFAULT '{}',   -- derived at this point (e.g. endocrine_resistance)

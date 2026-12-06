@@ -1,0 +1,262 @@
+"""Tests for kaplora.decision_points: one row per metastatic line start,
+holding what was known that day, the treatment chosen and its outcome.
+
+Some tests start from synthetic patients; the progressed-on rule is tested
+with hand-written events so each case shows one thing.
+"""
+
+import pytest
+
+from kaplora import diseases
+from kaplora.decision_points import PROGRESSED_ON_WINDOW_DAYS, build_decision_points
+from kaplora.diseases.breast import VISCERAL_SITES
+from kaplora.genie.transform import transform_patient
+from kaplora.lines_build import build_lines
+from kaplora.ontology.classes import classes_by_drug
+from kaplora.ontology.load import DEFAULT_ONTOLOGY_DIR, read_rows
+from kaplora.timeline import Event
+
+AI, CDK, MTOR, SERD = (
+    "class:aromatase_inhibitor", "class:cdk4_6_inhibitor", "class:mtor_inhibitor", "class:serd",
+)
+SUBTYPE = {"hr": "positive", "her2": "low"}
+
+
+@pytest.fixture(scope="module")
+def drug_classes() -> dict[str, list[str]]:
+    rows = read_rows(DEFAULT_ONTOLOGY_DIR / "edges.csv")
+    return classes_by_drug([(r["from_id"], r["to_id"], r["relation"]) for r in rows])
+
+
+@pytest.fixture
+def points_for(rows_for, drug_index, drug_classes):
+    def build(record_id: str) -> list:
+        p = transform_patient(rows_for(record_id), drug_index)
+        lines = build_lines(p.events, p.advanced_disease_day, p.death_day, p.censor_day)
+        return build_decision_points(
+            p.events, lines, p.advanced_disease_day, p.subtype, drug_classes, VISCERAL_SITES,
+            diseases.get(p.disease).decision_features)
+
+    return build
+
+
+def _regimen(regimen: str, start: int, end: int | None, *drug_ids: str) -> list[Event]:
+    events = []
+    for drug_id in drug_ids:
+        attributes = {"drug_id": drug_id, "regimen": regimen}
+        events.append(Event("treatment_start", start, dict(attributes)))
+        if end is not None:
+            events.append(Event("treatment_end", end, dict(attributes)))
+    return events
+
+
+def _progression(day: int) -> Event:
+    return Event("assessment", day, {"source": "imaging", "progressing": True})
+
+
+def _points(events: list[Event], drug_classes, advanced_day: int = 0) -> list:
+    lines = build_lines(events, advanced_day, None, 3000)
+    return build_decision_points(events, lines, advanced_day, SUBTYPE, drug_classes, VISCERAL_SITES)
+
+
+# --- from synthetic patients ------------------------------------------------
+
+
+def test_one_point_per_metastatic_line_and_none_for_the_adjuvant_line(points_for):
+    assert [p.line_no for p in points_for("SYN-G01")] == [1, 2]
+    assert points_for("SYN-G03") == []  # never metastatic
+
+
+def test_first_metastatic_line_after_relapse_on_adjuvant_therapy(points_for):
+    # SYN-G01: adjuvant anastrozole days 30-700, bone metastasis day 700,
+    # line 1 (letrozole + palbociclib) starts day 720.
+    first = points_for("SYN-G01")[0]
+    assert (first.as_of_day, first.days_since_advanced) == (720, 20)
+    assert first.prior_drug_ids == ["anastrozole"]  # adjuvant drugs count as prior
+    assert first.prior_class_ids == [AI]
+    # Relapse came while still on anastrozole: progressed on it, in the adjuvant setting.
+    assert first.progressed_on_classes == [AI]
+    assert first.exposures_by_class == {
+        AI: {"settings": ["adjuvant"], "last_line_no": 0, "progressed_on": True},
+    }
+    assert first.prior_line_pfs_days is None  # no earlier metastatic line
+    assert first.treated_with_drug_ids == ["letrozole", "palbociclib"]
+    assert (first.outcome_days, first.outcome_event) == (370, True)
+    assert first.subtype == SUBTYPE
+
+
+def test_second_line_sees_both_settings(points_for):
+    second = points_for("SYN-G01")[1]
+    assert second.prior_drug_ids == ["anastrozole", "letrozole", "palbociclib"]
+    assert second.prior_class_ids == [AI, CDK]
+    assert second.progressed_on_classes == [AI, CDK]
+    assert second.exposures_by_class == {
+        AI: {"settings": ["adjuvant", "metastatic"], "last_line_no": 1, "progressed_on": True},
+        CDK: {"settings": ["metastatic"], "last_line_no": 1, "progressed_on": True},
+    }
+    assert second.prior_line_pfs_days == 370
+    assert second.treated_with_drug_ids == ["fulvestrant"]
+
+
+def test_metastatic_sites_and_visceral_flag(points_for):
+    (bone_only,) = points_for("SYN-G10")
+    assert (bone_only.met_sites, bone_only.visceral) == (["bone"], False)
+    (with_liver,) = points_for("SYN-G02")
+    assert (with_liver.met_sites, with_liver.visceral) == (["bone", "liver"], True)
+
+
+def test_biomarkers_known_carry_sample_day_and_specimen(points_for):
+    (point,) = points_for("SYN-G02")
+    assert point.biomarkers_known["ER"] == {
+        "value": "Positive/elevated", "sample_day": 0, "specimen": "primary"}
+    assert point.biomarkers_known["HER2"] == {
+        "ihc": "Score of 2+", "ish": "Negative not amplified",
+        "value": "Negative/normal within normal limits", "sample_day": 0, "specimen": "primary"}
+
+
+def test_unresolved_and_redacted_drugs_are_prior_drugs_without_classes(points_for):
+    # SYN-G07: letrozole, then a masked trial drug.
+    second = points_for("SYN-G07")[1]
+    assert second.treated_with_drug_ids == ["investigational_redacted"]
+    assert second.prior_class_ids == [AI]
+
+
+def test_undefined_outcome_stays_undefined(points_for):
+    (point,) = points_for("SYN-G11")
+    assert (point.outcome_days, point.outcome_event) == (None, None)
+
+
+# --- nothing after the decision day leaks in --------------------------------
+
+
+def test_later_metastasis_and_later_biomarker_are_not_known(drug_classes):
+    events = [
+        Event("metastasis", 0, {"site": "bone", "status": "new"}),
+        Event("biomarker", 0, {"marker": "ESR1", "specimen": "primary", "value": "wild type"}),
+        *_regimen("1", 10, 300, "letrozole"),
+        _progression(290),
+        Event("metastasis", 295, {"site": "liver", "status": "new"}),
+        Event("biomarker", 296, {"marker": "ESR1", "specimen": "ctDNA", "value": "Y537S"}),
+        *_regimen("2", 310, None, "fulvestrant"),
+    ]
+    first, second = _points(events, drug_classes)
+    assert (first.met_sites, first.visceral) == (["bone"], False)
+    assert first.biomarkers_known["ESR1"]["value"] == "wild type"
+    # By the second decision day the liver metastasis and the ctDNA result are known.
+    assert (second.met_sites, second.visceral) == (["bone", "liver"], True)
+    assert second.biomarkers_known["ESR1"] == {"value": "Y537S", "sample_day": 296, "specimen": "ctDNA"}
+
+
+def test_no_recorded_sites_leaves_visceral_unknown(drug_classes):
+    (point,) = _points(_regimen("1", 10, None, "letrozole"), drug_classes)
+    assert (point.met_sites, point.visceral) == ([], None)
+
+
+# --- progressed on: per drug, not per line ----------------------------------
+
+
+def test_window_is_thirty_days():
+    assert PROGRESSED_ON_WINDOW_DAYS == 30  # placeholder, VERIFY with the advisor
+
+
+def test_drug_dropped_long_before_progression_was_not_progressed_on(drug_classes):
+    # Palbociclib stopped at day 200 (no progression: same line). Progression
+    # at day 500 came on letrozole + everolimus.
+    events = [
+        *_regimen("1", 20, 200, "letrozole", "palbociclib"),
+        *_regimen("2", 210, 520, "letrozole", "everolimus"),
+        _progression(500),
+        *_regimen("3", 530, None, "fulvestrant"),
+    ]
+    _first, second = _points(events, drug_classes)
+    assert second.prior_class_ids == [AI, CDK, MTOR]
+    assert second.progressed_on_classes == [AI, MTOR]
+    assert second.exposures_by_class[CDK] == {
+        "settings": ["metastatic"], "last_line_no": 1, "progressed_on": False}
+
+
+@pytest.mark.parametrize("stopped_on_day,expected", [
+    (470, [AI]),  # stopped exactly 30 days before the progression: still counts
+    (469, []),  # 31 days before: does not
+])
+def test_window_edge(drug_classes, stopped_on_day, expected):
+    events = [
+        *_regimen("1", 20, stopped_on_day, "letrozole"),
+        _progression(500),
+        *_regimen("2", 530, None, "fulvestrant"),
+    ]
+    assert _points(events, drug_classes)[1].progressed_on_classes == expected
+
+
+def test_drug_with_no_recorded_end_counts_as_still_being_taken(drug_classes):
+    events = [*_regimen("1", 20, None, "letrozole"), _progression(500),
+              *_regimen("2", 530, None, "fulvestrant")]
+    assert _points(events, drug_classes)[1].progressed_on_classes == [AI]
+
+
+def test_adjuvant_drug_finished_long_before_relapse_was_not_progressed_on(drug_classes):
+    # Five years of adjuvant letrozole ending day 1800; relapse at day 2500.
+    events = [*_regimen("1", 30, 1800, "letrozole"), *_regimen("2", 2520, None, "fulvestrant")]
+    (point,) = _points(events, drug_classes, advanced_day=2500)
+    assert point.prior_class_ids == [AI]
+    assert point.progressed_on_classes == []
+    assert point.exposures_by_class == {
+        AI: {"settings": ["adjuvant"], "last_line_no": 0, "progressed_on": False}}
+
+
+def test_second_top1_payload_adc_sees_the_first(drug_classes):
+    events = [*_regimen("1", 20, 300, "sacituzumab_govitecan"), _progression(290),
+              *_regimen("2", 310, None, "trastuzumab_deruxtecan")]
+    second = _points(events, drug_classes)[1]
+    assert second.prior_class_ids == ["payload_class:top1_payload"]
+    assert second.progressed_on_classes == ["payload_class:top1_payload"]
+
+
+# --- disease features (the breast module's hook) ----------------------------
+
+
+def test_no_hook_means_no_disease_features(drug_classes):
+    (point,) = _points(_regimen("1", 10, None, "letrozole"), drug_classes)
+    assert point.disease_features == {}
+
+
+def test_relapse_on_adjuvant_anastrozole_is_primary_resistance_at_line_one(points_for):
+    # SYN-G01: anastrozole from day 30, relapse at day 700 while still on it:
+    # 670 days, inside the first two years.
+    first, second = points_for("SYN-G01")
+    assert first.disease_features == {
+        "endocrine_resistance": "primary",
+        "endocrine_resistance_basis": "relapse_in_first_2_years_of_adjuvant_et",
+        "endocrine_resistance_classes": [AI],
+    }
+    # By line 2 she has progressed on first-line letrozole after 370 days:
+    # the most recent evidence wins.
+    assert second.disease_features == {
+        "endocrine_resistance": "secondary",
+        "endocrine_resistance_basis": "progression_after_6_months_of_metastatic_et",
+        "endocrine_resistance_classes": [AI],
+    }
+
+
+def test_de_novo_first_line_is_endocrine_naive(points_for):
+    (point,) = points_for("SYN-G02")
+    assert point.disease_features["endocrine_resistance_basis"] == "endocrine_naive"
+
+
+def test_hr_negative_patient_is_not_applicable(points_for):
+    (point,) = points_for("SYN-G06")
+    assert point.disease_features["endocrine_resistance"] == "not_applicable"
+
+
+def test_the_hook_sees_only_lines_before_the_decision(drug_classes):
+    seen = []
+
+    def hook(subtype, advanced_day, prior_lines):
+        seen.append([(line.line_no, [c.drug_id for c in line.courses]) for line in prior_lines])
+        return {}
+
+    events = [*_regimen("1", 20, 300, "letrozole"), _progression(290),
+              *_regimen("2", 310, None, "fulvestrant")]
+    lines = build_lines(events, 0, None, 3000)
+    build_decision_points(events, lines, 0, SUBTYPE, drug_classes, VISCERAL_SITES, hook)
+    assert seen == [[], [(1, ["letrozole"])]]

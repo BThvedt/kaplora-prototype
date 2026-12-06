@@ -1,19 +1,22 @@
-"""Cohort ETL: GENIE-shaped CSV files -> datasets, patients, events, lines.
+"""Cohort ETL: GENIE-shaped CSV files -> datasets, patients, events, lines,
+decision_points.
 
 Deterministic, no LLM (docs/ingestion.md). Steps: read the files, transform
-each patient, build lines and outcomes, build the QA report, write.
+each patient, build lines, outcomes and decision points, build the QA
+report, write.
 
 - One load is one `datasets` row carrying every rule version, the current
   ontology version and the QA report. Everything else cites its dataset_id.
 - Drug names resolve against the `drugs` table, so the ontology version
   recorded is the one used. Load the ontology first.
 - A load is immutable. Loading the same source, release and rule versions
-  again is refused, except for the synthetic source, where the earlier load
-  is deleted and replaced.
+  again is refused. The synthetic source is the exception: it keeps one load
+  per release, and a new one deletes the earlier, whatever its rule versions.
 - `events.provenance` is 'synthetic' for the synthetic source and left NULL
   otherwise, until columns.py carries a registry/curated tag per column.
-- Not filled yet: lines.class_ids, lines.stop_reason, patients.birth_year,
-  patients.sequencing_day.
+- Not filled yet: lines.stop_reason, patients.birth_year,
+  patients.sequencing_day, and on decision_points: tm_slope_90d and the
+  menopausal key of subtype.
 
 Run from pipeline/:
     uv run python -m kaplora.genie.load                      (synthetic files)
@@ -28,12 +31,14 @@ import psycopg
 from psycopg.types.json import Jsonb
 
 from kaplora import diseases
+from kaplora.decision_points import DECISION_POINT_RULE_VERSION, DecisionPoint, build_decision_points
 from kaplora.genie import drugs
 from kaplora.genie.qa import build_qa_report
 from kaplora.genie.read import read_patient_rows
 from kaplora.genie.synthetic import DEFAULT_OUT_DIR
 from kaplora.genie.transform import Loaded, transform_patient
 from kaplora.lines_build import DEFINITIONS, BuiltLine, build_lines
+from kaplora.ontology.classes import classes_by_drug
 from kaplora.ontology.load import database_url
 from kaplora.rules.endpoints import ENDPOINT_RULE_VERSION
 from kaplora.rules.lines import LINE_RULE_VERSION
@@ -52,6 +57,8 @@ def rule_versions(disease: str) -> dict[str, str]:
         "endpoints": ENDPOINT_RULE_VERSION,
         "subtype": module.SUBTYPE_RULE_VERSION,
         "advanced_disease": module.ADVANCED_DISEASE_RULE_VERSION,
+        "decision_points": DECISION_POINT_RULE_VERSION,
+        **getattr(module, "FEATURE_RULE_VERSIONS", {}),
     }
 
 
@@ -72,28 +79,42 @@ def _ontology_version(conn: psycopg.Connection) -> str:
 
 
 def _clear_earlier_load(conn: psycopg.Connection, source: str, release: str, rules: dict) -> None:
+    if source == SYNTHETIC_SOURCE:
+        conn.execute(  # cascades to patients, events, lines, decision_points
+            "DELETE FROM datasets WHERE source = %s AND release = %s", (source, release))
+        return
     row = conn.execute(
         "SELECT dataset_id FROM datasets WHERE source = %s AND release = %s AND rule_versions = %s",
         (source, release, Jsonb(rules)),
     ).fetchone()
-    if row is None:
-        return
-    if source != SYNTHETIC_SOURCE:
+    if row is not None:
         raise ValueError(
             f"{source} {release} is already loaded with these rule versions "
             f"(dataset_id {row[0]}); a load is never overwritten"
         )
-    conn.execute("DELETE FROM datasets WHERE dataset_id = %s", row)  # cascades
 
 
-def _line_params(dataset_id: int, record_id: str, built: BuiltLine) -> tuple:
+def _classes_of(drug_ids: list[str], classes: dict[str, list[str]]) -> list[str]:
+    return sorted({c for d in drug_ids for c in classes.get(d, [])})
+
+
+def _point_params(dataset_id: int, record_id: str, p: DecisionPoint) -> tuple:
+    return (dataset_id, record_id, p.line_no, p.as_of_day, p.days_since_advanced,
+            p.prior_drug_ids, p.prior_class_ids, p.progressed_on_classes,
+            Jsonb(p.exposures_by_class), p.prior_line_pfs_days, Jsonb(p.subtype),
+            Jsonb(p.disease_features), Jsonb(p.biomarkers_known), p.met_sites, p.visceral, p.treated_with_drug_ids,
+            p.outcome_days, p.outcome_event)
+
+
+def _line_params(dataset_id: int, record_id: str, built: BuiltLine, classes: dict) -> tuple:
     line = built.line
     outcomes = []
     for name in DEFINITIONS:
         outcome = built.outcomes.get(name)
         outcomes += [None, None] if outcome is None else [outcome.days, outcome.event]
     return (dataset_id, record_id, line.line_no, line.setting, line.start_day, line.end_day,
-            line.drug_ids, line.regimen_ids, *outcomes, built.next_line_start_day)
+            line.drug_ids, _classes_of(line.drug_ids, classes), line.regimen_ids,
+            *outcomes, built.next_line_start_day)
 
 
 def load(
@@ -106,6 +127,15 @@ def load(
     loaded = [r for r in results if isinstance(r, Loaded)]
     lines = {
         p.record_id: build_lines(p.events, p.advanced_disease_day, p.death_day, p.censor_day)
+        for p in loaded
+    }
+    classes = classes_by_drug(conn.execute("SELECT from_id, to_id, relation FROM edges").fetchall())
+    module = diseases.get(disease)
+    features = getattr(module, "decision_features", None)
+    points = {
+        p.record_id: build_decision_points(
+            p.events, lines[p.record_id], p.advanced_disease_day, p.subtype, classes,
+            module.VISCERAL_SITES, features)
         for p in loaded
     }
     report = build_qa_report(results, lines)
@@ -133,10 +163,19 @@ def load(
              for p in loaded for e in p.events])
         cur.executemany(
             "INSERT INTO lines (dataset_id, record_id, line_no, setting, start_day, end_day,"
-            f" drug_ids, regimen_ids, {_OUTCOME_COLUMNS}, next_line_start_day)"
-            " VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
-            [_line_params(dataset_id, record_id, built)
+            f" drug_ids, class_ids, regimen_ids, {_OUTCOME_COLUMNS}, next_line_start_day)"
+            f" VALUES ({', '.join(['%s'] * 18)})",
+            [_line_params(dataset_id, record_id, built, classes)
              for record_id, record_lines in lines.items() for built in record_lines])
+        cur.executemany(
+            "INSERT INTO decision_points (dataset_id, record_id, line_no, as_of_day,"
+            " days_since_advanced, prior_drug_ids, prior_class_ids, progressed_on_classes,"
+            " exposures_by_class, prior_line_pfs_days, subtype, disease_features,"
+            " biomarkers_known, met_sites, visceral, treated_with_drug_ids,"
+            " outcome_pfs_i_or_m_days, outcome_pfs_i_or_m_event)"
+            f" VALUES ({', '.join(['%s'] * 18)})",
+            [_point_params(dataset_id, record_id, point)
+             for record_id, record_points in points.items() for point in record_points])
     log.info("loaded %s %s as dataset_id %d: %d patients, %d skipped, %d metastatic lines",
              source, release, dataset_id, report["patients_loaded"],
              report["patients_skipped"], report["metastatic_lines"])

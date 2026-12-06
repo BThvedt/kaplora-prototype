@@ -1,0 +1,85 @@
+# Decision-point rule
+
+Version: dp-v1. Code: `build_decision_points` in
+`pipeline/kaplora/decision_points.py`. Tests:
+`pipeline/kaplora/tests/test_decision_points.py`. Class lookup:
+`classes_by_drug` in `pipeline/kaplora/ontology/classes.py`. Any change to
+the logic bumps `DECISION_POINT_RULE_VERSION`, updates the module docstring
+and this file in the same commit, and triggers a new dataset load.
+
+## Rule
+
+A decision point holds what was known about the patient on the day a
+metastatic line started, the treatment chosen, and how that line turned out.
+Inputs are plain values: the patient's events, the built lines, the
+advanced-disease day, the subtype, a drug-to-classes lookup and the
+disease's visceral sites.
+
+1. One point per line with `line_no >= 1`; `as_of_day` is the line's start
+   day. The adjuvant line (line 0) gets none.
+2. Prior lines are all lines before this one, the adjuvant line included.
+   `prior_drug_ids` are their drugs in order of first appearance;
+   `prior_class_ids` the classes of those drugs (drug and payload classes).
+3. Progressed on is per drug. A drug was progressed on in a prior line if,
+   on a progression day of that line, the patient had started it and had
+   not stopped it more than 30 days earlier (VERIFY). A drug with no
+   recorded end counts as still being taken.
+4. A metastatic line's progression days are the progressing assessments
+   after its start and on or before the next line's start. The adjuvant
+   line's one progression day is the advanced-disease day (the relapse).
+5. `exposures_by_class`: per class, the settings it was given in
+   (`adjuvant`, `metastatic`), the last line it was given in, and whether
+   any drug of that class was progressed on. `progressed_on_classes` lists
+   the classes where that is true.
+6. Known as of the day: metastasis sites and biomarker results with a day
+   on or before `as_of_day`; per marker the latest result wins. Nothing
+   later is read.
+7. `visceral` is true if any known site is in the disease's visceral sites,
+   false if sites are known and none is, unknown with no known site.
+8. `prior_line_pfs_days` is the imaging-or-oncologist rwPFS of the previous
+   metastatic line; empty at line 1. The outcome is that same definition
+   for the line starting here.
+9. `disease_features` comes from the disease module; empty when no disease
+   hook is given.
+
+A drug's classes are every drug class and payload class reachable through
+`member_of_class` and `has_payload` edges at any depth. The payload itself
+is not a class.
+
+## Why
+
+- The matcher trains on these rows, so rule 6 is the leakage guard: a
+  metastasis or a ctDNA result found after the line started must not
+  describe the patient at the decision.
+- Adjuvant drugs count as prior therapy because trial exclusion rules treat
+  them that way. The setting is kept per class because those rules are
+  written per setting ("no prior CDK4/6 inhibitor in the metastatic
+  setting").
+- Progressed on is per drug, not per line: under the line rule a switch
+  without progression stays in the same line, so a drug dropped early for
+  toxicity would otherwise be marked as failed when the progression came
+  months later on a different combination.
+- Payload classes sit with drug classes because the ADC sequencing question
+  (one TOP1-payload ADC after another) turns on the payload.
+- Parent classes are included so a rule about SERDs sees an oral SERD.
+
+## Known limitations
+
+- The 30-day window is a placeholder to check with the advisor.
+- `adjuvant` means any treatment before advanced disease; GENIE does not
+  separate neoadjuvant.
+- The same 30-day test is applied to adjuvant drugs at relapse. That is not
+  endocrine resistance, which uses a 12-month window and will live in
+  `disease_features`.
+- A redacted trial drug has no recorded end, so it always counts as being
+  taken; it has no classes, so nothing is attributed to it.
+- An unresolved drug name is a prior drug with no classes: an exposure the
+  class lists cannot see. QA counts unresolved names.
+- `disease_features` comes from the disease module's `decision_features`
+  hook, which is handed the subtype, the advanced-disease day and the prior
+  lines as plain values (breast: `endocrine-resistance.md`).
+- Not derived yet: `tm_slope_90d`, and menopausal status in `subtype`
+  (`menopausal.md`).
+- Every earlier metastatic line ended in a progression by construction of
+  the line rule, so "progressed on" cannot be false for a whole line, only
+  for individual drugs in it.

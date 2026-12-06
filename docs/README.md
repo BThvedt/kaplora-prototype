@@ -14,6 +14,8 @@ disagree, fix one in the same commit.
 | rules/endpoints.md | rwPFS rule rwpfs-v1 | pipeline/kaplora/rules/ |
 | rules/subtype.md | breast subtype rule breast-subtype-v2 (HR status, HER2 category) | pipeline/kaplora/diseases/ |
 | rules/advanced-disease.md | advanced-disease anchor rule adv-v1 | pipeline/kaplora/diseases/ |
+| rules/decision-points.md | decision-point rule dp-v1 (prior therapy, progressed on, known as of the day) | pipeline/kaplora/ |
+| rules/endocrine-resistance.md | breast endocrine resistance rule endo-res-v1 | pipeline/kaplora/diseases/ |
 | rules/menopausal.md | menopausal status rule (planned, not implemented) | pipeline/kaplora/diseases/ |
 | ingestion.md | cohort ETL and evidence extraction pipeline, review queue | pipeline/, Drupal |
 | services.md | decision point, audit, matcher, test suggester | api/ |

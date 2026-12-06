@@ -9,7 +9,8 @@ downstream reads unversioned data.
   `rule_versions jsonb`, `ontology_version`, `qa_report jsonb`, `notes`.
   `rule_versions` holds every rule version the load used, e.g.
   `{"lines": "lot-v1", "endpoints": "rwpfs-v1", "subtype":
-  "breast-subtype-v2", "advanced_disease": "adv-v1"}`. Unique on (source,
+  "breast-subtype-v2", "advanced_disease": "adv-v1", "decision_points":
+  "dp-v1", "endocrine_resistance": "endo-res-v1"}`. Unique on (source,
   release, rule_versions). `ontology_version` references
   `ontology_versions`.
 - `patients`: (`dataset_id`, `record_id`) PK. `disease`, `institution`,
@@ -34,7 +35,8 @@ downstream reads unversioned data.
 - `decision_points`: (`dataset_id`, `record_id`, `line_no`) PK, one row per
   metastatic line start, referencing `lines`. `as_of_day`,
   `days_since_advanced`, `prior_drug_ids`, `prior_class_ids`,
-  `progressed_on_classes`, `prior_line_pfs_days`, `subtype jsonb`,
+  `progressed_on_classes`, `exposures_by_class jsonb`, `prior_line_pfs_days`,
+  `subtype jsonb`,
   `disease_features jsonb`, `biomarkers_known jsonb`, `met_sites`, `visceral`,
   `tm_slope_90d`, `treated_with_drug_ids`, `outcome_pfs_i_or_m_days`,
   `outcome_pfs_i_or_m_event`. Plain table in Phase 1, materialized view
@@ -43,6 +45,12 @@ downstream reads unversioned data.
     receptor keys from `patients.subtype` plus the derived menopausal status
     and its basis (`rules/menopausal.md`, planned). `patients.subtype` holds
     receptor keys only.
+  - `prior_drug_ids` and `prior_class_ids` mean ever, in any setting, and
+    include adjuvant treatment. `exposures_by_class` says where: per class,
+    `settings` (`adjuvant`, `metastatic`), `last_line_no` and
+    `progressed_on`. Trial rules on prior therapy are written per setting.
+    `adjuvant` means any treatment before advanced disease; GENIE does not
+    separate neoadjuvant.
   - `disease_features` holds disease-specific fields derived at the decision
     point (breast: endocrine resistance, prior CDK4/6i duration bucket,
     adjuvant-to-relapse interval). Allowed values will live in the disease
