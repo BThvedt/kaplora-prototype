@@ -33,6 +33,11 @@ def _cell(value: int | str | None) -> str:
     return "" if value is None else str(value)
 
 
+def _earliest(days: Iterable[int | None]) -> int | None:
+    """The earliest known day; None if every day is missing."""
+    return min((day for day in days if day is not None), default=None)
+
+
 def _expand(patterns: dict[str, str], name: str, slots: Iterable[object]) -> list[str]:
     """Column names for a repeated group, slot by slot: all of slot 1, then slot 2..."""
     return [p.format(**{name: slot}) for slot in slots for p in patterns.values()]
@@ -91,7 +96,7 @@ def _diagnosis_rows(p: TruthPatient) -> list[Row]:
         at_dx = any(m.day == 0 for m in p.mets)
         row[d["distant_mets_at_dx"]] = v.DMETS_AT_DX_YES if at_dx else v.DMETS_AT_DX_NO
     elif p.mets:  # dx_to_dmets_days is filled for stage I-III only
-        row[d["first_distant_met_day"]] = _cell(min(m.day for m in p.mets))
+        row[d["first_distant_met_day"]] = _cell(_earliest(m.day for m in p.mets))
     for site in c.MET_SITES:
         row[c.DIAGNOSIS_PER_SITE["site_flag"].format(site=site)] = v.MET_ABSENT
     for met in p.mets:
@@ -114,7 +119,7 @@ def _regimen_rows(p: TruthPatient) -> list[Row]:
         row[c.REGIMEN["cancer_seq"]] = _cell(_first_seq(p))
         row[c.REGIMEN["regimen_number"]] = _cell(regimen.number)
         row[c.REGIMEN["discontinued"]] = v.DISCONTINUED_NO if ongoing else v.DISCONTINUED_YES
-        row[c.REGIMEN["regimen_start_day"]] = _cell(min(drug.start_day for drug in regimen.drugs))
+        row[c.REGIMEN["regimen_start_day"]] = _cell(_earliest(drug.start_day for drug in regimen.drugs))
         row[c.REGIMEN["regimen_end_day"]] = "" if ongoing else _cell(max(ends))
         for slot, drug in zip(c.DRUG_SLOTS, regimen.drugs):
             cells = {

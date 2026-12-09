@@ -24,7 +24,7 @@ bumps that rule's version and needs a new load.
 | Tumor-marker slope: minimum number of results | 2 | `MIN_RESULTS`, same file | same |
 | Tumor-marker preference when several qualify | CA15-3, CA27-29, CEA | `TUMOR_MARKERS`, `kaplora/diseases/breast.py` | same |
 | HER2 IHC 2+ with no ISH and a "negative" summary stays `unknown` | unknown | `kaplora/diseases/breast.py` | `rules/subtype.md` |
-| Both endocrine classes of a tamoxifen-then-AI history are attributed to the resistance | yes | `kaplora/diseases/breast_endocrine.py` | `rules/endocrine-resistance.md` |
+| Tamoxifen then an aromatase inhibitor is one adjuvant course for timing (2 years counted from the tamoxifen start); the classes name only the drug taken on the relapse day (or the drug that ended last) | pooled timing, last-drug classes | `kaplora/diseases/breast_endocrine.py` | `rules/endocrine-resistance.md` |
 
 ## 2. To check when the real GENIE files arrive (step 9)
 
@@ -37,7 +37,14 @@ bumps that rule's version and needs a new load.
   recognise.
 - Drug names: read the QA report's `unresolved_drug` issues and add
   ontology synonyms or `DRUG_NAME_ALIASES` entries. Only one misspelling
-  (`Goserlin Acetate`) is known so far.
+  (`Goserlin Acetate`) is known so far. The synthetic tamoxifen wording
+  (`Tamoxifen(Nolvadex,Soltamox)` in `values.py`) is a stand-in, not seen
+  in the guide: replace it with the real string.
+- A metastatic site with no day, or a drug with no start, is dropped with
+  an issue (`metastasis_without_day`, `drug_without_start`). Check how often;
+  a dropped visceral site understates `visceral`. The synthetic files fill
+  `dx_to_dmets_days` and the regimen start from the known days; check
+  whether the real files do the same or leave them blank.
 - Confirm how `age_dx` is stored (whole years or decimal) and that
   `birth_year` is present in the public release.
 - Confirm that a drug still being given at death has a blank end day (the
@@ -62,10 +69,6 @@ bumps that rule's version and needs a new load.
 
 ## 3. Not built
 
-- Synthetic cases for: `metastasis_without_day`; `drug_without_start`;
-  relapse within 12 months of completing adjuvant endocrine therapy;
-  tamoxifen followed by an aromatase inhibitor. The rules behind them are
-  unit-tested; they are missing only from the end-to-end set.
 - Seeded random bulk of synthetic patients (about 200) for volume in the QA
   report. Optional.
 - `genomic` events: panel tests set `patients.sequencing_day` only. The
@@ -79,5 +82,6 @@ bumps that rule's version and needs a new load.
 - `dp-v1` was not bumped while decision points gained the marker slope and
   the disease hooks, because no real load has used it. From the first real
   load on, any such change bumps it.
-- Step 11: validation against the genieBPC R package and the milestone
-  query. Needs real data.
+- Step 11: validation against the genieBPC R package and a QA run on real
+  data. The milestone query exists (`test_milestone_query` in
+  `tests/test_genie_load.py`) and passes on the synthetic load.

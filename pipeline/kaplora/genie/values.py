@@ -84,6 +84,8 @@ DRUG_SOURCE_NAMES: dict[str, str] = {
     "everolimus": "Everolimus(Afinitor,Afinitor Disperz,Certican,RAD001,Votubia,Zortress)",
     "capecitabine": "Capecitabine(Ro091978 000,Xeloda)",
     "goserelin": "Goserlin Acetate(Zoladex,ZDX)",  # sic: the guide's spelling
+    # VERIFY: not seen in the guide; a stand-in in the guide's pattern.
+    "tamoxifen": "Tamoxifen(Nolvadex,Soltamox)",
     "investigational_redacted": INVESTIGATIONAL_DRUG,
 }
 

@@ -10,6 +10,7 @@ from kaplora.genie import columns as c
 from kaplora.genie import synthetic as s
 from kaplora.genie import values as v
 from kaplora.genie.synthetic_cases import CASES
+from kaplora.genie.synthetic_truth import Drug, Met, Regimen, TruthPatient
 
 BY_ID = {p.record_id: p for p in CASES}
 WRITTEN = ("patient", "diagnosis", "regimen", "imaging", "med_onc", "tumor_marker", "panel_test")
@@ -84,6 +85,35 @@ def test_never_metastatic():
     row = s.rows("diagnosis", BY_ID["SYN-G03"])[0]
     assert row[c.DIAGNOSIS["first_distant_met_day"]] == ""
     assert all(_site(row, site) == ("0", "") for site in c.MET_SITES)
+
+
+def _stage_ii(**changes: object) -> TruthPatient:
+    """A minimal stage II patient for generator tests that need a missing day."""
+    fields: dict[str, object] = dict(
+        dx_day_from_birth=16000, stage=v.STAGE_II, er=v.RECEPTOR_POSITIVE, pr=v.RECEPTOR_POSITIVE,
+        her2_ihc=v.IHC_1, her2_ish=v.ISH_NOT_DOCUMENTED, her2_summary=v.HER2_SUMMARY_NEGATIVE,
+        last_alive_day=1500,
+    )
+    return TruthPatient("SYN-T01", "generator test", **{**fields, **changes})
+
+
+def test_met_site_without_a_day_is_flagged_present_with_a_blank_day():
+    # GENIE can record that a site was involved without saying when.
+    row = s.rows("diagnosis", _stage_ii(mets=(Met("bone", 700), Met("liver", None))))[0]
+    assert _site(row, "liver") == ("1", "")
+    assert _site(row, "bone") == ("1", "700")
+    # The first distant met day comes from the sites whose day is known.
+    assert row[c.DIAGNOSIS["first_distant_met_day"]] == "700"
+
+
+def test_drug_without_a_start_day_has_a_blank_start_cell():
+    regimen = Regimen(1, (Drug("Letrozole(CGS 20267,Femara)", 20, 300),
+                          Drug("Palbociclib(Ibrance,PD0332991)", None, 300)))
+    row = s.rows("regimen", _stage_ii(regimens=(regimen,)))[0]
+    assert _drug(row, 2, "drug_start_day") == ""
+    assert _drug(row, 2, "drug_end_day") == "300"
+    # The regimen start comes from the drugs whose start is known.
+    assert row[c.REGIMEN["regimen_start_day"]] == "20"
 
 
 def test_single_index_cancer_is_one_row_with_seq_zero():

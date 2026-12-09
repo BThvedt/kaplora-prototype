@@ -15,7 +15,7 @@ from dataclasses import dataclass
 @dataclass(frozen=True)
 class Drug:
     name: str  # as GENIE writes it, e.g. "Letrozole(CGS 20267,Femara)"
-    start_day: int
+    start_day: int | None  # None = start day missing in the source
     end_day: int | None  # None = still on it at last follow-up
 
 
@@ -34,7 +34,7 @@ class Assessment:
 @dataclass(frozen=True)
 class Met:
     site: str  # a columns.MET_SITES word
-    day: int  # 0 = present at diagnosis
+    day: int | None  # 0 = present at diagnosis; None = site recorded, day missing
 
 
 @dataclass(frozen=True)

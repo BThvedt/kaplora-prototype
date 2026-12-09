@@ -60,13 +60,13 @@ def test_dataset_row_cites_rule_and_ontology_versions(conn, dataset_id):
         "marker_slope": "tm-slope-v1", "menopausal": "meno-v1", "stop_reason": "stop-v1",
     }
     assert ontology == _one(conn, "SELECT version FROM ontology_versions WHERE is_current")[0]
-    assert (qa["patients_loaded"], qa["patients_skipped"]) == (19, 2)
+    assert (qa["patients_loaded"], qa["patients_skipped"]) == (23, 2)
 
 
 def test_skipped_patients_are_not_written(conn, dataset_id):
     ids = {r[0] for r in conn.execute(
         "SELECT record_id FROM patients WHERE dataset_id = %s", (dataset_id,))}
-    assert len(ids) == 19
+    assert len(ids) == 23
     assert not ids & {"SYN-G13", "SYN-G14"}
 
 
@@ -135,7 +135,7 @@ def test_stop_reason_is_written(conn, dataset_id):
 
 
 def test_decision_points_are_written_for_metastatic_lines(conn, dataset_id):
-    assert _one(conn, "SELECT count(*) FROM decision_points WHERE dataset_id = %s", dataset_id)[0] == 17
+    assert _one(conn, "SELECT count(*) FROM decision_points WHERE dataset_id = %s", dataset_id)[0] == 21  # SYN-G22..G25 add one each
     row = _one(
         conn,
         "SELECT as_of_day, days_since_advanced, prior_drug_ids, prior_class_ids,"
@@ -161,6 +161,57 @@ def test_decision_point_disease_features(conn, dataset_id):
     assert rows[2] == {
         "endocrine_resistance": "secondary",
         "endocrine_resistance_basis": "progression_after_6_months_of_metastatic_et",
+        "endocrine_resistance_classes": ["class:aromatase_inhibitor"],
+    }
+
+
+def test_metastasis_without_a_day_is_left_out_of_met_sites(conn, dataset_id):
+    # SYN-G22: liver is recorded with no day, so only bone is placed in time.
+    # Liver is visceral: the visceral flag is understated, which QA makes visible.
+    row = _one(
+        conn,
+        "SELECT met_sites, visceral FROM decision_points"
+        " WHERE dataset_id = %s AND record_id = 'SYN-G22' AND line_no = 1", dataset_id)
+    assert row == (["bone"], False)
+
+
+def test_drug_without_a_start_is_left_out_of_the_line(conn, dataset_id):
+    # SYN-G23: palbociclib has no start day, so it cannot be placed in a line.
+    row = _one(
+        conn,
+        "SELECT drug_ids FROM lines"
+        " WHERE dataset_id = %s AND record_id = 'SYN-G23' AND line_no = 1", dataset_id)
+    assert row == (["letrozole"],)
+
+
+def test_relapse_within_a_year_of_completing_adjuvant_et_is_secondary(conn, dataset_id):
+    # SYN-G24: letrozole ended day 1830, relapse day 2000 (rule 3c).
+    row = _one(
+        conn,
+        "SELECT disease_features FROM decision_points"
+        " WHERE dataset_id = %s AND record_id = 'SYN-G24' AND line_no = 1", dataset_id)
+    assert row[0] == {
+        "endocrine_resistance": "secondary",
+        "endocrine_resistance_basis": "relapse_within_12_months_of_adjuvant_et",
+        "endocrine_resistance_classes": ["class:aromatase_inhibitor"],
+    }
+
+
+def test_tamoxifen_then_aromatase_inhibitor(conn, dataset_id):
+    # SYN-G25: a switch without progression is one adjuvant line.
+    lines = conn.execute(
+        "SELECT line_no, drug_ids FROM lines"
+        " WHERE dataset_id = %s AND record_id = 'SYN-G25' ORDER BY line_no", (dataset_id,)).fetchall()
+    assert lines == [(0, ["tamoxifen", "anastrozole"]), (1, ["fulvestrant"])]
+    # Timing pools both drugs (day 30 to relapse 1200, over 2 years: rule 3b);
+    # the classes name only what was being taken on the relapse day.
+    row = _one(
+        conn,
+        "SELECT disease_features FROM decision_points"
+        " WHERE dataset_id = %s AND record_id = 'SYN-G25' AND line_no = 1", dataset_id)
+    assert row[0] == {
+        "endocrine_resistance": "secondary",
+        "endocrine_resistance_basis": "relapse_on_adjuvant_et_after_2_years",
         "endocrine_resistance_classes": ["class:aromatase_inhibitor"],
     }
 

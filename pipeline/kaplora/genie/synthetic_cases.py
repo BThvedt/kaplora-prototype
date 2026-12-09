@@ -158,6 +158,33 @@ CASES: tuple[TruthPatient, ...] = (
         expect_metastatic_lines=1,
     ),
     _patient(
+        "SYN-G22", "metastatic site recorded without a day: dropped, with an issue",
+        # Liver is visceral, so dropping it undercounts visceral disease.
+        mets=(Met("bone", 700), Met("liver", None)),
+        regimens=(_reg(1, 720, None, "letrozole"),),
+        expect_metastatic_lines=1,
+    ),
+    _patient(
+        "SYN-G23", "drug with no start day: dropped from the line, with an issue",
+        **_DE_NOVO,
+        regimens=(Regimen(1, (Drug(_D["letrozole"], 20, None), Drug(_D["palbociclib"], None, None))),),
+        expect_metastatic_lines=1,
+    ),
+    _patient(
+        "SYN-G24", "relapse 170 days after completing five years of adjuvant letrozole",
+        mets=(Met("bone", 2000),), last_alive_day=2500,
+        regimens=(_reg(1, 30, 1830, "letrozole"), _reg(2, 2020, None, "fulvestrant")),
+        expect_metastatic_lines=1,
+    ),
+    _patient(
+        "SYN-G25", "adjuvant tamoxifen then anastrozole, relapse on anastrozole after 2 years",
+        # One adjuvant course for timing (from day 30); classes name only the drug at relapse.
+        mets=(Met("bone", 1200),),
+        regimens=(_reg(1, 30, 760, "tamoxifen"), _reg(2, 770, 1200, "anastrozole"),
+                  _reg(3, 1220, None, "fulvestrant")),
+        expect_metastatic_lines=1,
+    ),
+    _patient(
         "SYN-G17", "undocumented wording: ER text not in the synopsis, counted in QA",
         er="Positive (weak)", pr=v.RECEPTOR_NEGATIVE,
         expect_hr="unknown",  # one unreadable, one negative: cannot call it

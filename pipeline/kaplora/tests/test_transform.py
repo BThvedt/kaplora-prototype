@@ -51,7 +51,7 @@ def test_round_trip_patient_fields(record_id, rows_for, truth, drug_index):
     assert got.censor_day == p.last_alive_day
     assert got.sequencing_day == p.sequencing_day
     assert got.stage_dx == p.stage
-    first_met = min((m.day for m in p.mets), default=None)
+    first_met = min((m.day for m in p.mets if m.day is not None), default=None)
     assert got.advanced_disease_day == first_met
     assert got.de_novo_metastatic == (first_met == 0)
     if p.expect_hr is not None:
@@ -67,6 +67,8 @@ def test_round_trip_treatment_events(record_id, rows_for, truth, drug_index):
     starts, ends = set(), set()
     for regimen in p.regimens:
         for drug in regimen.drugs:
+            if drug.start_day is None:
+                continue  # cannot be placed in time: no start event and no end event
             drug_id = drugs.resolve(drug.name, drug_index)
             starts.add((str(regimen.number), drug_id, drug.start_day))
             # A redacted drug's end day is a mask (end = start), not a real end.
@@ -92,6 +94,7 @@ def test_round_trip_assessments_and_metastases(record_id, rows_for, truth, drug_
     } == expected
     assert {(e.attributes["site"], e.day) for e in _of_type(got, "metastasis")} == {
         (v.SITE_FROM_SOURCE.get(m.site, m.site), m.day) for m in p.mets
+        if m.day is not None  # a site with no day cannot be placed in time
     }
     assert [e.day for e in _of_type(got, "death")] == ([] if p.death_day is None else [p.death_day])
     assert [(e.day, e.attributes["marker"], e.attributes["value"], e.attributes["unit"])

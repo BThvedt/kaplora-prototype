@@ -20,3 +20,5 @@ understanding, not for speed.
   and propose a split.
 - Point me at the relevant part of docs/ when a question is already answered
   there instead of re-explaining.
+- At the end of each major phase, update README.md (status, quick start,
+  layout) to match what exists.
