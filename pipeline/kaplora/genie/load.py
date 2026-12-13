@@ -15,6 +15,8 @@ report, write.
 - `events.provenance` is 'synthetic' for the synthetic source and left NULL
   otherwise, until columns.py carries a registry/curated tag per column.
 - lines.stop_reason is inferred (rules/stop_reason.py); NULL = not recorded.
+- Genomic samples no panel-test row names are not loaded; the reader's
+  issues for them go into the QA report with the patients' issues.
 
 Run from pipeline/:
     uv run python -m kaplora.genie.load                      (synthetic files)
@@ -32,12 +34,13 @@ from kaplora import diseases
 from kaplora.decision_points import DECISION_POINT_RULE_VERSION, DecisionPoint, build_decision_points
 from kaplora.genie import drugs
 from kaplora.genie.qa import build_qa_report
-from kaplora.genie.read import read_patient_rows
+from kaplora.genie.read import read_cohort
 from kaplora.genie.synthetic import DEFAULT_OUT_DIR
 from kaplora.genie.transform import Loaded, transform_patient
 from kaplora.lines_build import DEFINITIONS, BuiltLine, build_lines
 from kaplora.ontology.classes import classes_by_drug
 from kaplora.ontology.load import database_url
+from kaplora.rules.alterations import ALTERATION_RULE_VERSION
 from kaplora.rules.endpoints import ENDPOINT_RULE_VERSION
 from kaplora.rules.lines import LINE_RULE_VERSION
 from kaplora.rules.marker_slope import MARKER_SLOPE_RULE_VERSION
@@ -60,6 +63,7 @@ def rule_versions(disease: str) -> dict[str, str]:
         "decision_points": DECISION_POINT_RULE_VERSION,
         "marker_slope": MARKER_SLOPE_RULE_VERSION,
         "stop_reason": STOP_REASON_RULE_VERSION,
+        "alterations": ALTERATION_RULE_VERSION,
         **getattr(module, "FEATURE_RULE_VERSIONS", {}),
     }
 
@@ -125,7 +129,8 @@ def load(
     """Load one release; return its dataset_id. Does NOT commit: the caller
     commits, so a load is all or nothing."""
     index = _drug_index(conn)
-    results = [transform_patient(rows, index, disease) for rows in read_patient_rows(data_dir)]
+    patient_rows, read_issues = read_cohort(data_dir)
+    results = [transform_patient(rows, index, disease) for rows in patient_rows]
     loaded = [r for r in results if isinstance(r, Loaded)]
     lines = {
         p.record_id: build_lines(p.events, p.advanced_disease_day, p.death_day, p.censor_day)
@@ -141,7 +146,7 @@ def load(
             module.VISCERAL_SITES, *hooks, p.sex, p.age_dx_days)
         for p in loaded
     }
-    report = build_qa_report(results, lines, points)
+    report = build_qa_report(results, lines, points, read_issues)
     rules = rule_versions(disease)
     provenance = "synthetic" if source == SYNTHETIC_SOURCE else None
 

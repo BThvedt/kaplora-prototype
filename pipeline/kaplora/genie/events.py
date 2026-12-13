@@ -20,10 +20,14 @@ Attribute keys follow docs/events.md. Days are from index diagnosis.
 9. One lab event per tumor-marker result, with the raw marker name, the
    numeric value and the raw unit. A result with no day or a non-numeric
    value is an issue and emits nothing.
+10. One genomic event per panel-test row with a report day, carrying that
+    sample's alterations (genie/genomic.py; which calls are kept is rule
+    alt-v1).
 """
 
 from kaplora.genie import columns as c
 from kaplora.genie import drugs
+from kaplora.genie.genomic import build_genomic_events
 from kaplora.genie import values as v
 from kaplora.genie.records import Issue, PatientRows, Row, day_cell
 from kaplora.timeline import Event
@@ -137,6 +141,9 @@ def build_events(
     lab_events, lab_issues = _lab_events(rows.markers)
     events += lab_events
     issues += lab_issues
+    genomic_events, genomic_issues = build_genomic_events(rows.panel_tests, rows.genomic)
+    events += genomic_events
+    issues += genomic_issues
     if death_day is not None:
         events.append(Event("death", death_day, {}))
     return events, issues

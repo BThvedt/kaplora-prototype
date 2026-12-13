@@ -58,6 +58,7 @@ def test_dataset_row_cites_rule_and_ontology_versions(conn, dataset_id):
         "subtype": "breast-subtype-v2", "advanced_disease": "adv-v1",
         "decision_points": "dp-v1", "endocrine_resistance": "endo-res-v1",
         "marker_slope": "tm-slope-v1", "menopausal": "meno-v1", "stop_reason": "stop-v1",
+        "alterations": "alt-v1",
     }
     assert ontology == _one(conn, "SELECT version FROM ontology_versions WHERE is_current")[0]
     assert (qa["patients_loaded"], qa["patients_skipped"]) == (23, 2)
@@ -92,7 +93,8 @@ def test_events_are_written_with_synthetic_provenance(conn, dataset_id):
         "SELECT event_type, count(*) FROM events"
         " WHERE dataset_id = %s AND record_id = 'SYN-G01' GROUP BY 1", (dataset_id,)))
     assert counts == {"diagnosis": 1, "biomarker": 3, "metastasis": 1,
-                      "treatment_start": 4, "treatment_end": 4, "assessment": 3, "lab": 7}
+                      "treatment_start": 4, "treatment_end": 4, "assessment": 3, "lab": 7,
+                      "genomic": 1}  # one panel test: one sample, nothing found yet
     assert {r[0] for r in conn.execute(
         "SELECT DISTINCT provenance FROM events WHERE dataset_id = %s", (dataset_id,))} == {"synthetic"}
 

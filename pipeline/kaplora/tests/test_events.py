@@ -1,8 +1,11 @@
 """Tests for kaplora.genie.events: the attribute keys each emitted event
 carries, checked against the contract in docs/events.md."""
 
+from dataclasses import replace
+
 from kaplora.genie import columns as c
 from kaplora.genie.events import build_events
+from kaplora.genie.records import SampleCalls
 
 
 def _events(rows_for, drug_index, record_id: str, event_type: str) -> list:
@@ -85,3 +88,19 @@ def test_death_event_is_re_anchored_to_diagnosis(rows_for, drug_index):
 
 def test_living_patient_has_no_death_event(rows_for, drug_index):
     assert _events(rows_for, drug_index, "SYN-G01", "death") == []
+
+
+def test_genomic_event_per_sequenced_sample_with_its_calls(rows_for, drug_index):
+    # Calls attached by the reader reach the event; details are in test_genomic.py.
+    rows = rows_for("SYN-G01")
+    [panel] = rows.panel_tests
+    sample_id = panel[c.PANEL_TEST["sample_id"]]
+    rows = replace(rows, genomic={sample_id: SampleCalls(copy_number=[("ERBB2", "2")])})
+    events, _ = build_events(rows, dx_day_from_birth=16000, drug_index=drug_index)
+    [event] = [e for e in events if e.event_type == "genomic"]
+    assert event.day == int(panel[c.PANEL_TEST["report_day"]])
+    assert event.attributes["alterations"] == [{"gene": "ERBB2", "kind": "amplification"}]
+
+
+def test_patient_without_a_panel_test_has_no_genomic_event(rows_for, drug_index):
+    assert _events(rows_for, drug_index, "SYN-G04", "genomic") == []

@@ -1,7 +1,8 @@
 # Open items after Phase 1 step 10
 
 Written 2026-12-06, when step 10 (the ETL) was finished against synthetic
-GENIE-shaped files. Three lists: what to ask the advisor, what to check
+GENIE-shaped files. Updated 2026-12-12 for genomic events, also built
+against synthetic files. Three lists: what to ask the advisor, what to check
 when the real GENIE files arrive (step 9), and what is not built. Strike an
 item here when it is settled and record the outcome in `decisions.md`.
 
@@ -24,6 +25,8 @@ bumps that rule's version and needs a new load.
 | Tumor-marker slope: minimum number of results | 2 | `MIN_RESULTS`, same file | same |
 | Tumor-marker preference when several qualify | CA15-3, CA27-29, CEA | `TUMOR_MARKERS`, `kaplora/diseases/breast.py` | same |
 | HER2 IHC 2+ with no ISH and a "negative" summary stays `unknown` | unknown | `kaplora/diseases/breast.py` | `rules/subtype.md` |
+| Mutation classes stored (Splice_Region dropped) | 9 protein-changing classes | `MUTATION_CLASSES_KEPT`, `kaplora/rules/alterations.py` | `rules/alterations.md` |
+| Copy-number calls stored | ±2 only | `AMPLIFICATION_AT`, `DELETION_AT`, same file | same |
 | Tamoxifen then an aromatase inhibitor is one adjuvant course for timing (2 years counted from the tamoxifen start); the classes name only the drug taken on the relapse day (or the drug that ended last) | pooled timing, last-drug classes | `kaplora/diseases/breast_endocrine.py` | `rules/endocrine-resistance.md` |
 
 ## 2. To check when the real GENIE files arrive (step 9)
@@ -66,19 +69,30 @@ bumps that rule's version and needs a new load.
 - Non-numeric tumor-marker values such as `<2`: they are dropped with an
   issue today; decide whether to keep them as censored values.
 - A real source can be loaded once per release; a second load is refused.
+- Genomic files: confirm they ship with the BPC release, their names (a
+  version suffix?) and the column names in `columns.MUTATION`, `CNA`,
+  `FUSION`; check whether the release has `data_sv.txt` instead of
+  `data_fusions.txt`. Confirm `dx_path_proc_cpt_days` (specimen day) and
+  the `sample_type` wording, including "Local recurrence".
+- Genomic QA: look at `undocumented_value` issues for `Variant_Classification`
+  and `sample_type`, `copy_number_not_numeric`,
+  `genomic_sample_without_report_day` and
+  `genomic_sample_without_panel_test`. Check `genomic_events_without_alterations`
+  (most events empty means the files did not join) and compare
+  `patients_by_alteration` with known frequencies (PIK3CA mutation in
+  roughly a third of HR+ patients; ESR1 mutation rare in primaries).
 
 ## 3. Not built
 
 - Seeded random bulk of synthetic patients (about 200) for volume in the QA
   report. Optional.
-- `genomic` events: panel tests set `patients.sequencing_day` only. The
-  mutations are in the genomic release, which is not loaded.
+- Panel gene coverage (`genomic_information.txt`): not loaded, so "not
+  tested" and "not found" cannot be told apart beyond the panel id.
+- Known alterations at a decision day (`biomarker_state` view or a
+  `decision_points` column): not built.
 - Pathology and non-index cancer files are not read.
 - Oophorectomy criterion of the menopausal rule: in the doc, not in the
   code, because GENIE has no surgery record.
-- `events.md` still lists `stop_reason` as an optional key on
-  `treatment_end` with the old value list; the reason is now derived per
-  line (`lines.stop_reason`). Decide whether to drop that key.
 - `dp-v1` was not bumped while decision points gained the marker slope and
   the disease hooks, because no real load has used it. From the first real
   load on, any such change bumps it.

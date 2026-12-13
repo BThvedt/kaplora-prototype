@@ -11,7 +11,8 @@ holds counts and source wording only, never a record id.
    alive) over loaded patients that have one; None if there are none.
 5. undefined_outcomes: per rwPFS definition, metastatic lines with no
    outcome. lines_after_death: lines starting on or after the death day.
-6. issues: kind -> exact detail text -> count.
+6. issues: kind -> exact detail text -> count, from the patients and from
+   the reader (load-level issues such as genomic samples with no panel test).
 7. patients_without_sequencing_day: loaded patients with no panel-test
    report day; they cannot be placed for delayed-entry survival fits.
 8. decision_points_without_tm_slope: by reason (no_results, one_result,
@@ -23,11 +24,23 @@ holds counts and source wording only, never a record id.
 10. lines_by_stop_reason: all lines per inferred stop reason; not_recorded
     covers toxicity, completion and anything else the source cannot tell
     apart.
+11. Genomic (loaded patients only):
+    - genomic_events, and genomic_by_specimen (primary / metastatic /
+      unknown; many unknown points at sample_type wording we do not know).
+    - genomic_events_without_alterations: sequenced, nothing found. If most
+      events are empty, suspect the genomic files did not join to the
+      panel tests (a sample-id format mismatch), not clean tumors.
+    - alterations_by_kind, over all events.
+    - patients_by_alteration: patients with at least one event listing
+      "<gene> <kind>", counted once each, to compare with known
+      frequencies (e.g. PIK3CA mutation in roughly a third of HR+ tumors).
+    Samples with no report day or no panel-test row are under issues.
 """
 
 from collections import Counter
 from statistics import median
 
+from kaplora.genie.records import Issue
 from kaplora.genie.transform import Loaded, Skipped
 from kaplora.decision_points import DecisionPoint
 from kaplora.lines_build import DEFINITIONS, BuiltLine
@@ -42,6 +55,7 @@ def build_qa_report(
     results: list[Loaded | Skipped],
     lines_by_record: dict[str, list[BuiltLine]],
     points_by_record: dict[str, list[DecisionPoint]] | None = None,
+    load_issues: list[Issue] | None = None,
 ) -> dict:
     loaded = [r for r in results if isinstance(r, Loaded)]
     skipped = [r for r in results if isinstance(r, Skipped)]
@@ -58,10 +72,16 @@ def build_qa_report(
         if p.tm_slope_90d is None
     )
     all_points = [p for points in (points_by_record or {}).values() for p in points]
+    genomic = [e for r in loaded for e in r.events if e.event_type == "genomic"]
+    patients_by_alteration = Counter(
+        label for r in loaded for label in {
+            f"{a['gene']} {a['kind']}"
+            for e in r.events if e.event_type == "genomic" for a in e.attributes["alterations"]
+        }
+    )
     issues: dict[str, Counter] = {}
-    for r in loaded:
-        for issue in r.issues:
-            issues.setdefault(issue.kind, Counter())[issue.detail] += 1
+    for issue in [i for r in loaded for i in r.issues] + (load_issues or []):
+        issues.setdefault(issue.kind, Counter())[issue.detail] += 1
 
     return {
         "patients_loaded": len(loaded),
@@ -87,5 +107,10 @@ def build_qa_report(
             [p.subtype["menopausal_basis"] for p in all_points if "menopausal_basis" in p.subtype]),
         "lines_by_stop_reason": _counts([b.stop_reason or "not_recorded" for b in all_lines]),
         "lines_after_death": sum(1 for b in all_lines if b.after_death),
+        "genomic_events": len(genomic),
+        "genomic_by_specimen": _counts([e.attributes["specimen"] for e in genomic]),
+        "genomic_events_without_alterations": sum(1 for e in genomic if not e.attributes["alterations"]),
+        "alterations_by_kind": _counts([a["kind"] for e in genomic for a in e.attributes["alterations"]]),
+        "patients_by_alteration": dict(sorted(patients_by_alteration.items())),
         "issues": {kind: dict(sorted(counter.items())) for kind, counter in sorted(issues.items())},
     }

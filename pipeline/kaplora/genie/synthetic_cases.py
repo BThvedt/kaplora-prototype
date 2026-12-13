@@ -6,7 +6,9 @@ that thing.
 """
 
 from kaplora.genie import values as v
-from kaplora.genie.synthetic_truth import Assessment, Drug, Marker, Met, Regimen, TruthPatient
+from kaplora.genie.synthetic_truth import (
+    Assessment, Drug, Fusion, Marker, Met, Mutation, Regimen, Sample, TruthPatient,
+)
 
 _D = v.DRUG_SOURCE_NAMES
 _PROG, _STABLE = v.STATUS_PROGRESSING, v.STATUS_STABLE
@@ -35,6 +37,8 @@ def _markers(marker: str, unit: str, *day_values: tuple[int, float]) -> tuple[Ma
 _CA15_3 = (v.MARKER_CA15_3, v.UNIT_U_PER_ML)
 _CEA = (v.MARKER_CEA, v.UNIT_NG_PER_ML)
 
+_MISSENSE, _NONSENSE = v.VARIANT_MISSENSE, v.VARIANT_NONSENSE
+
 _DE_NOVO = dict(stage=v.STAGE_IV, mets=(Met("bone", 0),))
 _LET_PALBO = ("letrozole", "palbociclib")
 
@@ -57,21 +61,39 @@ CASES: tuple[TruthPatient, ...] = (
         stage=v.STAGE_IV, mets=(Met("bone", 0), Met("liver", 0)),
         regimens=(_reg(1, 20, None, *_LET_PALBO),), scans=(Assessment(200, _STABLE),),
         markers=_markers(*_CA15_3, (10, 55.0)),  # one result: no slope
+        samples=(Sample(
+            specimen_day=0, why="copy number: only ±2 kept; mutation kept",
+            mutations=(Mutation("PIK3CA", _MISSENSE, "p.E545K"),),
+            # FGFR1 high-level gain and RB1 two-copy loss are kept; a one-copy
+            # CCND1 gain and NF1's intermediate -1.5 are not.
+            copy_number=(("FGFR1", "2"), ("CCND1", "1"), ("RB1", "-2"), ("NF1", "-1.5")),
+            expect_alterations=("PIK3CA mutation", "FGFR1 amplification", "RB1 deletion"),
+        ),),
         expect_her2="low", expect_metastatic_lines=1,
     ),
     _patient(
         "SYN-G03", "HER2 unknown: IHC 2+ with no ISH and no summary call",
         her2_ihc=v.IHC_2, her2_summary=v.HER2_SUMMARY_UNKNOWN,
         stage=v.STAGE_III, regimens=(_reg(1, 40, 900, "anastrozole"),),
+        samples=(Sample(
+            why="fusion listed under both partners; splice-region call dropped",
+            mutations=(Mutation("PTEN", _NONSENSE, "p.R130*"),
+                       Mutation("PTEN", "Splice_Region", "")),  # near, not at, the splice site
+            fusions=(Fusion("ESR1", "ESR1-CCDC170 fusion"), Fusion("CCDC170", "ESR1-CCDC170 fusion")),
+            expect_alterations=("PTEN mutation", "ESR1 fusion", "CCDC170 fusion"),
+        ),),
         expect_her2="unknown", expect_metastatic_lines=0,
     ),
     _patient(
         "SYN-G04", "HER2 zero: IHC 0; also no panel-test report",
-        her2_ihc=v.IHC_0, sequencing_day=None, expect_her2="zero",
+        her2_ihc=v.IHC_0, samples=(), expect_her2="zero",
     ),
     _patient(
         "SYN-G05", "HER2 positive: ISH amplified overrides IHC 1+",
         her2_ish=v.ISH_POSITIVE, her2_summary=v.HER2_SUMMARY_POSITIVE,
+        # A local recurrence is neither the untreated primary nor a distant metastasis.
+        samples=(Sample(sample_type=v.SAMPLE_LOCAL_RECURRENCE,
+                        why="local recurrence: specimen unknown; sequenced, nothing found"),),
         expect_her2="positive",
     ),
     _patient(
@@ -85,11 +107,20 @@ CASES: tuple[TruthPatient, ...] = (
         **_DE_NOVO,
         regimens=(_reg(1, 20, 400, "letrozole"), _reg(2, 420, 420, "investigational_redacted")),
         scans=(Assessment(410, _PROG),), expect_metastatic_lines=2,
+        samples=(Sample(), Sample(
+            report_day=None, specimen_day=380, sample_type=v.SAMPLE_METASTATIC,
+            mutations=(Mutation("ESR1", _MISSENSE, "p.Y537S"),),
+            why="report day blank: when the result was known is unknown, so no event",
+        )),
     ),
     _patient(
         "SYN-G08", "drug name not in the ontology: becomes unresolved:<slug>",
         **_DE_NOVO, regimens=(_reg(1, 20, 500, v.DRUG_NOT_IN_ONTOLOGY),),
         expect_metastatic_lines=1,
+        samples=(Sample(), Sample(
+            in_panel_file=False, mutations=(Mutation("AKT1", _MISSENSE, "p.E17K"),),
+            why="sample in the genomic files with no panel-test row: not placed, counted",
+        )),
     ),
     _patient(
         "SYN-G09", "ovarian suppression: goserelin, under the guide's misspelt name",
@@ -156,6 +187,15 @@ CASES: tuple[TruthPatient, ...] = (
         mets=(Met("bone", 2600),), last_alive_day=3000,
         regimens=(_reg(1, 30, 1900, "letrozole"), _reg(2, 2620, None, "fulvestrant")),
         expect_metastatic_lines=1,
+        # ESR1 mutations are acquired under aromatase inhibitors: absent from
+        # the primary, found in the metastasis biopsied at relapse.
+        samples=(Sample(why="primary: sequenced, nothing found"), Sample(
+            specimen_day=2600, report_day=2615, sample_type=v.SAMPLE_METASTATIC,
+            mutations=(Mutation("ESR1", _MISSENSE, "p.D538G"), Mutation("PIK3CA", _MISSENSE, "p.H1047R"),
+                       Mutation("TP53", v.VARIANT_SILENT, "p.P72P")),  # silent: protein unchanged
+            why="metastatic sample, event on the report day; silent call dropped",
+            expect_alterations=("ESR1 mutation", "PIK3CA mutation"),
+        )),
     ),
     _patient(
         "SYN-G22", "metastatic site recorded without a day: dropped, with an issue",

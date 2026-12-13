@@ -5,8 +5,8 @@ The output is made up and must never be read as evidence: record ids start
 with SYN- and the ETL loads it under datasets.source = 'synthetic_genie'.
 
 A row is a dict of source column name -> cell text; a blank cell is "".
-Seven of the nine files are written; pathology and non-index diagnoses have
-no columns the ETL reads.
+Seven of the nine clinical files are written (pathology and non-index
+diagnoses have no columns the ETL reads), plus the three genomic files.
 
     cd pipeline && uv run python -m kaplora.genie.synthetic
 """
@@ -20,6 +20,7 @@ from pathlib import Path
 from kaplora.genie import columns as c
 from kaplora.genie import values as v
 from kaplora.genie.synthetic_cases import CASES
+from kaplora.genie.records import SampleCalls
 from kaplora.genie.synthetic_truth import Assessment, TruthPatient
 
 log = logging.getLogger(__name__)
@@ -51,6 +52,13 @@ _HEADERS: dict[str, list[str]] = {
     "med_onc": list(c.MED_ONC.values()),
     "tumor_marker": list(c.TUMOR_MARKER.values()),
     "panel_test": list(c.PANEL_TEST.values()),
+}
+# Tab-separated, cBioPortal format. The CNA header also gets one column per
+# sequenced sample when written.
+_GENOMIC_HEADERS: dict[str, list[str]] = {
+    "mutations": list(c.MUTATION.values()),
+    "cna": list(c.CNA.values()),
+    "fusions": list(c.FUSION.values()),
 }
 
 
@@ -152,15 +160,34 @@ def _tumor_marker_rows(p: TruthPatient) -> list[Row]:
     ]
 
 
+SYNTHETIC_PANEL = "SYNPANEL"  # no "SYN-": QA tests look for record ids by that prefix
+
+
 def _panel_test_rows(p: TruthPatient) -> list[Row]:
-    if p.sequencing_day is None:
-        return []
+    """One row per sample that has a panel-test record."""
     t = c.PANEL_TEST
     return [{
         **_blank("panel_test"), t["record_id"]: p.record_id, t["cancer_seq"]: _cell(_first_seq(p)),
-        t["report_day"]: _cell(p.sequencing_day), t["sample_id"]: f"{p.record_id}-S1",
-        t["sample_type"]: v.SAMPLE_PRIMARY, t["assay"]: "SYN-PANEL",
-    }]
+        t["report_day"]: _cell(s.report_day), t["specimen_day"]: _cell(s.specimen_day),
+        t["sample_id"]: p.sample_id(i), t["sample_type"]: s.sample_type, t["assay"]: SYNTHETIC_PANEL,
+    } for i, s in enumerate(p.samples) if s.in_panel_file]
+
+
+def _mutation_rows(p: TruthPatient) -> list[Row]:
+    m = c.MUTATION
+    return [
+        {m["sample_id"]: p.sample_id(i), m["gene"]: mut.gene,
+         m["variant_class"]: mut.variant_class, m["protein_change"]: mut.protein_change}
+        for i, s in enumerate(p.samples) for mut in s.mutations
+    ]
+
+
+def _fusion_rows(p: TruthPatient) -> list[Row]:
+    f = c.FUSION
+    return [
+        {f["sample_id"]: p.sample_id(i), f["gene"]: fus.gene, f["fusion"]: fus.fusion}
+        for i, s in enumerate(p.samples) for fus in s.fusions
+    ]
 
 
 _BUILDERS: dict[str, Callable[[TruthPatient], list[Row]]] = {
@@ -171,20 +198,72 @@ _BUILDERS: dict[str, Callable[[TruthPatient], list[Row]]] = {
     "med_onc": lambda p: _assessment_rows("med_onc", c.MED_ONC, "visit_day", p.record_id, p.visits),
     "tumor_marker": _tumor_marker_rows,
     "panel_test": _panel_test_rows,
+    "mutations": _mutation_rows,
+    "fusions": _fusion_rows,
 }
 
 
 def header(file_key: str) -> list[str]:
-    """Source column names of one written file, in order."""
+    """Source column names of one written file, in order (for CNA, the fixed
+    columns only, before the sample columns)."""
+    if file_key in _GENOMIC_HEADERS:
+        return list(_GENOMIC_HEADERS[file_key])
     if file_key not in _HEADERS:
         raise ValueError(f"no synthetic rows are written for file {file_key!r}")
     return list(_HEADERS[file_key])
 
 
 def rows(file_key: str, patient: TruthPatient) -> list[Row]:
-    """The rows one patient contributes to one file."""
+    """The rows one patient contributes to one file. Not for CNA, which is
+    one column per sample across patients (see cna_table)."""
     header(file_key)  # raises for a file that is not written
+    if file_key not in _BUILDERS:
+        raise ValueError(f"file {file_key!r} is not written row by row per patient")
     return _BUILDERS[file_key](patient)
+
+
+def cna_table(patients: list[TruthPatient]) -> list[list[str]]:
+    """The CNA file as rows of cells, header first. Only samples with copy
+    number calls get a column; a gene a sample does not name is "0" there."""
+    calls = {
+        p.sample_id(i): dict(s.copy_number)
+        for p in patients for i, s in enumerate(p.samples) if s.copy_number
+    }
+    genes = list(dict.fromkeys(gene for by_gene in calls.values() for gene in by_gene))
+    table = [header("cna") + list(calls)]
+    table += [[gene] + [by_gene.get(gene, "0") for by_gene in calls.values()] for gene in genes]
+    return table
+
+
+def sample_calls(p: TruthPatient) -> dict[str, SampleCalls]:
+    """The genomic calls the reader attaches to this patient: samples with a
+    panel-test row and at least one call. Copy number is as written for the
+    sample, without the "0" cells cna_table adds for other samples' genes."""
+    mutations, fusions = _mutation_rows(p), _fusion_rows(p)
+    out = {}
+    for i, s in enumerate(p.samples):
+        sample_id = p.sample_id(i)
+        found = SampleCalls(
+            [r for r in mutations if r[c.MUTATION["sample_id"]] == sample_id],
+            list(s.copy_number),
+            [r for r in fusions if r[c.FUSION["sample_id"]] == sample_id],
+        )
+        if s.in_panel_file and (found.mutations or found.copy_number or found.fusions):
+            out[sample_id] = found
+    return out
+
+
+def _write_genomic(patients: list[TruthPatient], out_dir: Path) -> None:
+    """The three genomic files, tab-separated as cBioPortal writes them."""
+    for file_key in _GENOMIC_HEADERS:
+        with (out_dir / c.FILES[file_key]).open("w", newline="") as handle:
+            writer = csv.writer(handle, delimiter="\t", lineterminator="\n")
+            if file_key == "cna":
+                writer.writerows(cna_table(patients))
+                continue
+            columns = header(file_key)
+            writer.writerow(columns)
+            writer.writerows([row[col] for col in columns] for p in patients for row in rows(file_key, p))
 
 
 def write_files(patients: Iterable[TruthPatient], out_dir: Path) -> None:
@@ -197,6 +276,7 @@ def write_files(patients: Iterable[TruthPatient], out_dir: Path) -> None:
             writer.writeheader()
             for patient in patients:
                 writer.writerows(rows(file_key, patient))
+    _write_genomic(patients, out_dir)
 
 
 def main() -> None:

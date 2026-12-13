@@ -59,7 +59,9 @@ downstream reads unversioned data.
   - The outcome is the imaging-or-oncologist rwPFS of the line that starts
     here; the other three variants stay on `lines`.
 - `biomarker_state` (later): view answering "what was known about this patient
-  on day D": latest result with sample day <= D per marker.
+  on day D": latest result per marker with event day <= D. For genomic
+  results the event day is the report day, not the specimen day
+  (`events.md`, genomic).
 
 Versioning: new release or changed rule version = new `dataset_id`, loaded
 alongside; estimates cite it; old loads kept by default.

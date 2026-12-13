@@ -147,3 +147,36 @@ MARKER_CEA = "CEA"
 UNIT_U_PER_ML = "U/mL"
 UNIT_NG_PER_ML = "ng/mL"
 SAMPLE_PRIMARY = "Primary tumor"
+SAMPLE_METASTATIC = "Metastatic recurrence"  # VERIFY
+SAMPLE_LOCAL_RECURRENCE = "Local recurrence"  # VERIFY
+
+# sample_type -> our specimen word (docs/events.md, genomic). A local
+# recurrence is neither the untreated primary nor a distant metastasis, so it
+# maps to unknown; the raw wording stays on the event. A value not listed
+# here is undocumented and counted in QA.
+SPECIMEN_FROM_SAMPLE_TYPE: dict[str, str] = {
+    SAMPLE_PRIMARY: "primary",
+    SAMPLE_METASTATIC: "metastatic",
+    SAMPLE_LOCAL_RECURRENCE: "unknown",
+}
+
+# Variant_Classification (mutations file): the MAF vocabulary. Which of
+# these are kept is rule alt-v1 (rules/alterations.py), not decided here. A value
+# outside this set is undocumented and counted in QA.
+VARIANT_MISSENSE = "Missense_Mutation"
+VARIANT_NONSENSE = "Nonsense_Mutation"
+VARIANT_SILENT = "Silent"
+VARIANT_CLASSES: frozenset[str] = frozenset({
+    VARIANT_MISSENSE, VARIANT_NONSENSE, "Frame_Shift_Del", "Frame_Shift_Ins",
+    "In_Frame_Del", "In_Frame_Ins", "Splice_Site", "Translation_Start_Site",
+    "Nonstop_Mutation", "Splice_Region", VARIANT_SILENT, "3'UTR", "5'UTR",
+    "3'Flank", "5'Flank", "Intron", "IGR", "RNA", "lincRNA", "Targeted_Region",
+})
+
+# Copy number calls (CNA file), GISTIC-style: -2 deep (two-copy) deletion,
+# -1 shallow loss, 0 neutral, 1 gain, 2 high-level amplification. Some
+# panels also report -1.5. A blank or "NA" cell means the gene was not
+# assessed in that sample.
+CNA_DEEP_DELETION = -2.0
+CNA_AMPLIFICATION = 2.0
+CNA_NOT_ASSESSED: frozenset[str] = frozenset({"", "NA"})

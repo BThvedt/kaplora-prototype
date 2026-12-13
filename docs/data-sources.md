@@ -14,7 +14,10 @@ the thin real-world evidence for sequences no trial has run.
   cancer-directed regimens, PRISSMM pathology, imaging, medical oncologist
   assessments, tumor markers, cancer panel tests. Linked by `record_id`
   (same ID as the GENIE genomic data) and `ca_seq`.
-- Paired genomic release: GENIE v9.1-consortium, via cBioPortal.
+- Paired genomic release: GENIE v9.1-consortium, via cBioPortal. Also shipped
+  with the BPC release as cBioPortal-format, tab-separated files (mutations
+  MAF, wide CNA matrix, fusions), joined to the panel-test file by sample id
+  (VERIFY at step 9). Loaded as `genomic` events; see `rules/alterations.md`.
 - No calendar dates; everything is an interval in days, mostly from date of
   birth. Each variable is tagged by provenance (GENIE tier 1, tumor registry,
   EHR curation, derived); carry that tag into `events.provenance`.

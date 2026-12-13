@@ -1,10 +1,11 @@
-"""Tests for kaplora.genie.read: the CSV files -> rows grouped by patient."""
+"""Tests for kaplora.genie.read: the clinical CSV files and the genomic
+files -> rows grouped by patient."""
 
 import pytest
 
 from kaplora.genie import columns as c
 from kaplora.genie import synthetic
-from kaplora.genie.read import REQUIRED_COLUMNS, read_patient_rows
+from kaplora.genie.read import REQUIRED_COLUMNS, read_cohort, read_patient_rows
 from kaplora.genie.synthetic_cases import CASES
 
 
@@ -66,4 +67,82 @@ def test_row_for_a_patient_not_in_the_patient_file_raises(data_dir):
     lines = path.read_text().splitlines()
     path.write_text("\n".join(line for line in lines if not line.startswith("SYN-G10,")) + "\n")
     with pytest.raises(ValueError, match="not in the patient file"):
+        read_patient_rows(data_dir)
+
+
+# --- Genomic files: tab-separated, keyed by sample id. ---
+
+def write_tsv(data_dir, file_key: str, lines: list[str]) -> None:
+    (data_dir / c.FILES[file_key]).write_text("\n".join(lines) + "\n")
+
+
+def by_id(data_dir):
+    return {p.patient[c.PATIENT["record_id"]]: p for p in read_patient_rows(data_dir)}
+
+
+def test_mutations_go_to_the_patient_whose_panel_test_names_the_sample(data_dir):
+    write_tsv(data_dir, "mutations", [
+        "#version 2.4",  # MAF version header: skipped
+        "Hugo_Symbol\tTumor_Sample_Barcode\tVariant_Classification\tHGVSp_Short\tt_alt_count",
+        "PIK3CA\tSYN-G01-S1\tMissense_Mutation\tp.H1047R\t40",
+    ])
+    patients = by_id(data_dir)
+    [row] = patients["SYN-G01"].genomic["SYN-G01-S1"].mutations
+    assert (row["Hugo_Symbol"], row["HGVSp_Short"], row["t_alt_count"]) == ("PIK3CA", "p.H1047R", "40")
+    assert patients["SYN-G07"].genomic == {}  # sequenced, no calls in the files
+
+
+def test_cna_is_turned_into_gene_cell_pairs_per_sample(data_dir):
+    write_tsv(data_dir, "cna", [
+        "Hugo_Symbol\tSYN-G01-S1\tSYN-G07-S1",
+        "ERBB2\t2\t0",
+        "PTEN\tNA\t-2",
+    ])
+    patients = by_id(data_dir)
+    assert patients["SYN-G01"].genomic["SYN-G01-S1"].copy_number == [("ERBB2", "2"), ("PTEN", "NA")]
+    assert patients["SYN-G07"].genomic["SYN-G07-S1"].copy_number == [("ERBB2", "0"), ("PTEN", "-2")]
+
+
+def test_fusions_go_to_their_sample(data_dir):
+    write_tsv(data_dir, "fusions", [
+        "Hugo_Symbol\tTumor_Sample_Barcode\tFusion",
+        "ESR1\tSYN-G01-S1\tESR1-CCDC170 fusion",
+    ])
+    [row] = by_id(data_dir)["SYN-G01"].genomic["SYN-G01-S1"].fusions
+    assert row["Fusion"] == "ESR1-CCDC170 fusion"
+
+
+def test_sample_without_a_panel_test_is_left_out_and_counted_per_file(data_dir):
+    # Without a panel-test row the sample has no patient and no report day.
+    write_tsv(data_dir, "mutations", [
+        "Hugo_Symbol\tTumor_Sample_Barcode\tVariant_Classification\tHGVSp_Short",
+        "ESR1\tSYN-ORPHAN-S1\tMissense_Mutation\tp.D538G",
+    ])
+    write_tsv(data_dir, "cna", ["Hugo_Symbol\tSYN-ORPHAN-S1", "ERBB2\t0"])
+    patients, issues = read_cohort(data_dir)
+    assert all("SYN-ORPHAN-S1" not in p.genomic for p in patients)
+    assert sorted((i.kind, i.detail) for i in issues) == [
+        ("genomic_sample_without_panel_test", "cna"),
+        ("genomic_sample_without_panel_test", "mutations"),
+    ]
+
+
+def test_synthetic_files_leave_out_only_the_unplaceable_sample(data_dir):
+    # SYN-G08's second sample has calls but no panel-test row, on purpose.
+    patients, issues = read_cohort(data_dir)
+    assert [(i.kind, i.detail) for i in issues] == [("genomic_sample_without_panel_test", "mutations")]
+    g08 = next(p for p in patients if p.patient[c.PATIENT["record_id"]] == "SYN-G08")
+    assert list(g08.genomic) == []
+
+
+def test_missing_genomic_file_names_the_file(data_dir):
+    # No genomic files would make every empty alterations list a false "nothing found".
+    (data_dir / c.FILES["fusions"]).unlink()
+    with pytest.raises(FileNotFoundError, match="data_fusions.txt"):
+        read_patient_rows(data_dir)
+
+
+def test_missing_genomic_column_names_the_file_and_column(data_dir):
+    write_tsv(data_dir, "mutations", ["Hugo_Symbol\tTumor_Sample_Barcode\tHGVSp_Short"])
+    with pytest.raises(ValueError, match=r"data_mutations_extended.txt.*Variant_Classification"):
         read_patient_rows(data_dir)

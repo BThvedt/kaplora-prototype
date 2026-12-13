@@ -21,6 +21,9 @@ Source files → column map → disease module → rules → Postgres.
   report: counts by subtype and stage, HER2-low n, lines per patient, median
   follow-up, redaction cases, unresolved drug names, undefined outcomes,
   patients skipped (multiple index breast cancers, missing diagnosis day).
+  Genomic: events by specimen, events with nothing found, alterations by
+  kind, patients per alteration (to compare with known frequencies);
+  unplaceable samples are counted as issues.
 - A human signs off on the QA report; the dataset version is pinned.
 - Validation: compare line assignment with the genieBPC R package on a sample;
   document disagreements in `docs/line-rule-validation.md`.

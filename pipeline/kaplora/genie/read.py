@@ -1,17 +1,30 @@
-"""Read the GENIE CSV files and group their rows by patient.
+"""Read the GENIE files and group their rows by patient.
 
-Seven files are read: patient, index diagnosis, regimen, imaging, med-onc,
-tumor marker, panel test.
-Each must carry every column named for it in columns.py; other columns are
-kept in the row but never looked at. Cells are stripped of nothing: rows
-are passed on as read.
+Seven clinical CSV files are read: patient, index diagnosis, regimen,
+imaging, med-onc, tumor marker, panel test. Three genomic files are read:
+mutations, copy number (CNA), fusions. Every file is required: without the
+genomic files an empty alterations list would claim "nothing found".
+
+Each file must carry every column named for it in columns.py; other columns
+are kept in the row but never looked at. Cells are passed on as read.
+
+The genomic files are tab-separated and carry sample ids, not record ids.
+- Lines starting with "#" (MAF version headers) are skipped.
+- The CNA file is wide (gene rows, sample columns) and is turned into one
+  (gene, cell) pair per sample, in file order.
+- A sample's calls go to the patient whose panel-test row names that sample.
+  A sample no panel-test row names cannot be placed: it is left out and
+  reported as a genomic_sample_without_panel_test issue, one per file it
+  appears in, with the file key as detail (a sample id would identify).
 """
 
 import csv
+from collections.abc import Iterator
 from pathlib import Path
+from typing import TextIO
 
 from kaplora.genie import columns as c
-from kaplora.genie.records import PatientRows, Row
+from kaplora.genie.records import Issue, PatientRows, Row, SampleCalls
 
 
 def _expand(patterns: dict[str, str], name: str, slots) -> list[str]:
@@ -26,25 +39,66 @@ REQUIRED_COLUMNS: dict[str, list[str]] = {
     "med_onc": list(c.MED_ONC.values()),
     "tumor_marker": list(c.TUMOR_MARKER.values()),
     "panel_test": list(c.PANEL_TEST.values()),
+    "mutations": list(c.MUTATION.values()),
+    "cna": list(c.CNA.values()),  # plus one column per sample
+    "fusions": list(c.FUSION.values()),
 }
-# Every one of these files has a record_id column under the same logical name.
+GENOMIC_FILES = ("mutations", "cna", "fusions")
+# Every clinical file has a record_id column under the same logical name.
 _RECORD_ID = c.PATIENT["record_id"]
 
 
-def _read(data_dir: Path, file_key: str) -> list[Row]:
+def _uncommented(handle: TextIO) -> Iterator[str]:
+    return (line for line in handle if not line.startswith("#"))
+
+
+def _read_with_header(data_dir: Path, file_key: str) -> tuple[list[str], list[Row]]:
     path = data_dir / c.FILES[file_key]
     if not path.is_file():
         raise FileNotFoundError(f"GENIE file not found: {path}")
     with path.open(encoding="utf-8", newline="") as handle:
-        reader = csv.DictReader(handle)
-        missing = [col for col in REQUIRED_COLUMNS[file_key] if col not in (reader.fieldnames or [])]
+        if file_key in GENOMIC_FILES:
+            reader = csv.DictReader(_uncommented(handle), delimiter="\t")
+        else:
+            reader = csv.DictReader(handle)
+        header = list(reader.fieldnames or [])
+        missing = [col for col in REQUIRED_COLUMNS[file_key] if col not in header]
         if missing:
             raise ValueError(f"{path.name} is missing columns: {', '.join(missing)}")
-        return [{key: value or "" for key, value in row.items()} for row in reader]
+        return header, [{key: value or "" for key, value in row.items()} for row in reader]
 
 
-def read_patient_rows(data_dir: Path) -> list[PatientRows]:
-    """One PatientRows per row of the patient file, in that file's order."""
+def _read(data_dir: Path, file_key: str) -> list[Row]:
+    return _read_with_header(data_dir, file_key)[1]
+
+
+def read_genomic_calls(data_dir: Path) -> dict[str, SampleCalls]:
+    """Every sample's calls from the three genomic files, keyed by sample id."""
+    calls: dict[str, SampleCalls] = {}
+
+    def of(sample_id: str) -> SampleCalls:
+        return calls.setdefault(sample_id.strip(), SampleCalls())
+
+    for row in _read(data_dir, "mutations"):
+        of(row[c.MUTATION["sample_id"]]).mutations.append(row)
+    header, rows = _read_with_header(data_dir, "cna")
+    samples = [col for col in header if col != c.CNA["gene"]]
+    for row in rows:
+        for sample_id in samples:
+            of(sample_id).copy_number.append((row[c.CNA["gene"]], row[sample_id]))
+    for row in _read(data_dir, "fusions"):
+        of(row[c.FUSION["sample_id"]]).fusions.append(row)
+    return calls
+
+
+def _files_naming(calls: SampleCalls) -> list[str]:
+    parts = (("mutations", calls.mutations), ("cna", calls.copy_number), ("fusions", calls.fusions))
+    return [file_key for file_key, found in parts if found]
+
+
+def read_cohort(data_dir: Path) -> tuple[list[PatientRows], list[Issue]]:
+    """One PatientRows per row of the patient file, in that file's order, and
+    load-level issues (genomic samples that could not be placed)."""
     patients = {
         row[_RECORD_ID]: PatientRows(row, [], [], [], []) for row in _read(data_dir, "patient")
     }
@@ -57,4 +111,20 @@ def read_patient_rows(data_dir: Path) -> list[PatientRows]:
                 # No record id in the message: it must never reach a log.
                 raise ValueError(f"{c.FILES[file_key]} has a row for a patient not in the patient file")
             getattr(patients[row[_RECORD_ID]], attribute).append(row)
-    return list(patients.values())
+
+    owner = {
+        row[c.PANEL_TEST["sample_id"]].strip(): patient
+        for patient in patients.values() for row in patient.panel_tests
+    }
+    issues = []
+    for sample_id, calls in read_genomic_calls(data_dir).items():
+        if sample_id in owner:
+            owner[sample_id].genomic[sample_id] = calls
+        else:
+            issues += [Issue("genomic_sample_without_panel_test", f) for f in _files_naming(calls)]
+    return list(patients.values()), issues
+
+
+def read_patient_rows(data_dir: Path) -> list[PatientRows]:
+    """The patients of read_cohort, without the load-level issues."""
+    return read_cohort(data_dir)[0]

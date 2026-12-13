@@ -25,6 +25,11 @@ FILES: dict[str, str] = {
     "med_onc": "med_onc_note_level_dataset.csv",
     "tumor_marker": "tm_level_dataset.csv",
     "panel_test": "cancer_panel_test_level_dataset.csv",
+    # The genomic half: cBioPortal format, tab-separated (VERIFY names; the
+    # release may add a version suffix such as data_CNA_<release>.txt).
+    "mutations": "data_mutations_extended.txt",
+    "cna": "data_CNA.txt",
+    "fusions": "data_fusions.txt",
 }
 
 # One row per patient. The two *_from_birth intervals are the only ones the
@@ -130,7 +135,34 @@ PANEL_TEST: dict[str, str] = {
     "record_id": "record_id",
     "cancer_seq": "ca_seq",
     "report_day": "dx_cpt_rep_days",
+    "specimen_day": "dx_path_proc_cpt_days",  # biopsy or surgery that gave the sample
     "sample_id": "cpt_genie_sample_id",
     "sample_type": "sample_type",
     "assay": "cpt_seq_assay_id",
+}
+
+# Genomic files. These come from GENIE's genomic pipeline, not from BPC
+# curation, so they use cBioPortal names, not BPC ones. Joined to PANEL_TEST
+# by sample id. Not in the BPC data guide: names are from the cBioPortal file
+# format documentation, all VERIFY.
+
+# One row per mutation call (MAF). The file may begin with "#" comment lines.
+MUTATION: dict[str, str] = {
+    "sample_id": "Tumor_Sample_Barcode",
+    "gene": "Hugo_Symbol",
+    "variant_class": "Variant_Classification",
+    "protein_change": "HGVSp_Short",
+}
+
+# Wide: one row per gene, then one column per sample id holding its copy
+# number call. Every column other than the gene column is a sample.
+CNA: dict[str, str] = {
+    "gene": "Hugo_Symbol",
+}
+
+# One row per fusion call per gene: a fusion of two genes may appear twice.
+FUSION: dict[str, str] = {
+    "sample_id": "Tumor_Sample_Barcode",
+    "gene": "Hugo_Symbol",
+    "fusion": "Fusion",
 }

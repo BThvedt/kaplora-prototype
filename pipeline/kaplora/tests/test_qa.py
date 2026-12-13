@@ -9,6 +9,7 @@ import json
 import pytest
 
 from kaplora.genie.qa import build_qa_report
+from kaplora.genie.records import Issue
 from kaplora.genie.synthetic_cases import CASES
 from kaplora.genie.transform import Skipped, transform_patient
 from kaplora import diseases
@@ -108,10 +109,31 @@ def test_menopausal_status_and_basis_counts(report):
 def test_issues_are_grouped_by_kind_with_exact_text_and_count(report):
     assert report["issues"] == {
         "drug_without_start": {"regimen 1": 1},  # SYN-G23's palbociclib
+        "genomic_sample_without_report_day": {"SYNPANEL": 1},  # SYN-G07's second sample
         "metastasis_without_day": {"liver": 1},  # SYN-G22
         "regimen_after_death": {"regimen 1": 1},
         "undocumented_value": {"ca_bca_er: Positive (weak)": 1},
         "unresolved_drug": {"unresolved:toremifene": 1},
+    }
+
+
+
+def test_genomic_counts(report):
+    # 22 loaded patients have a panel test (SYN-G04 has none); SYN-G21 has a
+    # second, metastatic sample. SYN-G07's second sample has no report day and
+    # SYN-G08's has no panel-test row, so neither is an event.
+    assert report["genomic_events"] == 23
+    assert report["genomic_by_specimen"] == {"metastatic": 1, "primary": 21, "unknown": 1}  # SYN-G05: local recurrence
+    assert report["genomic_events_without_alterations"] == 20
+
+
+def test_alteration_counts(report):
+    assert report["alterations_by_kind"] == {"amplification": 1, "deletion": 1, "fusion": 2, "mutation": 4}
+    # Patients, not samples: compared with known frequencies on the real load.
+    assert report["patients_by_alteration"] == {
+        "CCDC170 fusion": 1, "ESR1 fusion": 1, "ESR1 mutation": 1,  # SYN-G03, SYN-G03, SYN-G21
+        "FGFR1 amplification": 1, "PIK3CA mutation": 2, "PTEN mutation": 1,  # PIK3CA: SYN-G02, SYN-G21
+        "RB1 deletion": 1,
     }
 
 
@@ -127,3 +149,14 @@ def test_empty_load():
     assert report["decision_points_without_tm_slope"] == {
         "no_results": 0, "one_result": 0, "span_too_short": 0}
     assert (report["menopausal_by_status"], report["menopausal_by_basis"]) == ({}, {})
+    assert (report["genomic_events"], report["genomic_events_without_alterations"]) == (0, 0)
+    assert (report["alterations_by_kind"], report["patients_by_alteration"]) == ({}, {})
+
+
+def test_load_level_issues_are_counted_with_patient_issues():
+    report = build_qa_report([], {}, None, [
+        Issue("genomic_sample_without_panel_test", "mutations"),
+        Issue("genomic_sample_without_panel_test", "mutations"),
+        Issue("genomic_sample_without_panel_test", "cna"),
+    ])
+    assert report["issues"] == {"genomic_sample_without_panel_test": {"cna": 1, "mutations": 2}}

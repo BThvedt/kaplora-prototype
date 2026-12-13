@@ -6,6 +6,15 @@ Row = dict[str, str]  # source column name -> cell text; "" is a blank cell
 
 
 @dataclass(frozen=True)
+class SampleCalls:
+    """Everything the genomic files hold for one sample id, in file order."""
+
+    mutations: list[Row] = field(default_factory=list)  # MAF rows
+    copy_number: list[tuple[str, str]] = field(default_factory=list)  # (gene, raw cell)
+    fusions: list[Row] = field(default_factory=list)
+
+
+@dataclass(frozen=True)
 class PatientRows:
     """Everything the GENIE files hold for one record_id."""
 
@@ -16,6 +25,9 @@ class PatientRows:
     visits: list[Row]  # medical oncologist notes
     markers: list[Row] = field(default_factory=list)  # tumor-marker results
     panel_tests: list[Row] = field(default_factory=list)  # sequencing reports
+    # Genomic calls by sample id, for this patient's samples that have any.
+    # A sequenced sample with no calls is simply absent here.
+    genomic: dict[str, SampleCalls] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)

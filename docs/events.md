@@ -11,10 +11,10 @@ ETL and the intake builder both honor.
 | metastasis      | site, status (new / progressing / treated / stable) | laterality |
 | local_therapy   | site, modality (radiation / surgery / ablation) | intent |
 | treatment_start | drug_id, regimen | setting (adjuvant / metastatic), dose |
-| treatment_end   | drug_id, regimen | stop_reason (progression / toxicity / other / completed) |
+| treatment_end   | drug_id, regimen | (none; why a line stopped is derived per line, `lines.stop_reason`) |
 | assessment      | source (imaging / med_onc), progressing (bool) | criteria (RECIST / clinical / IMWG ...), status, scan_type, ecog |
 | biomarker       | marker, specimen (primary / metastatic / ctDNA / blood) | value, ihc, ish, assay |
-| genomic         | sample_id, specimen, alterations (list) | panel, tmb, msi |
+| genomic         | sample_id, specimen (primary / metastatic / unknown), alterations (list), panel | specimen_day, sample_type, tmb, msi |
 | lab             | marker, value, unit | |
 | death           | (none) | cause_known (bool) |
 
@@ -35,6 +35,33 @@ Conventions:
   `med_onc` for the PRISSMM PFS variants to work.
 - `provenance`: `registry`, `curated`, `derived`; synthetic data uses
   `synthetic`.
+
+### genomic
+
+- One event per sequenced sample. `day` is the report day, when the result
+  existed, not the specimen day: a decision point between biopsy and report
+  must not see the result. `specimen_day` keeps the biopsy day when known.
+- `panel` is the assay id and is always set: a gene missing from the panel is
+  not tested, which is not the same as wild-type. An empty `alterations` list
+  means "sequenced, nothing found among the genes on this panel".
+- `specimen` is our word (`primary`, `metastatic`, `unknown`); `sample_type`
+  is the source's raw wording. A local recurrence (back in the breast or
+  chest wall) is `unknown`: it is neither the untreated primary nor a
+  distant metastasis, and the raw wording says what it was. Unrecognised
+  wording is also `unknown`, and is counted in QA.
+- No report day: no event, and a QA issue. Without it we cannot say when
+  the result was known.
+- Each alteration is an object with `gene` and `kind` (`mutation`,
+  `amplification`, `deletion`, `fusion`), plus raw source text: mutations
+  carry `variant_class` and `protein_change` (may be empty); fusions carry
+  `fusion`. Order: mutations, then copy number, then fusions, each in file
+  order.
+- A two-gene fusion appears once under each partner gene (the source lists
+  it that way), so "has an ESR1 fusion" is a lookup on `gene`; exact
+  repeats are dropped. One biological fusion can therefore be two entries.
+- Which alterations are kept (protein-changing mutations, copy number at
+  ±2, all fusions) is rule `alt-v1` (`docs/rules/alterations.md`); which
+  ones matter clinically is left to later rules, not decided here.
 
 ## Planned additions: how the disease presented (not yet in the contract)
 

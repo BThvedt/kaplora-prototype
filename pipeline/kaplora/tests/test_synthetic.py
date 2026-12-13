@@ -219,3 +219,36 @@ def test_write_files_is_repeatable(tmp_path):
     for file_key in WRITTEN:
         name = c.FILES[file_key]
         assert (first / name).read_bytes() == (second / name).read_bytes()
+
+
+def test_one_panel_test_row_per_sample_with_its_days_and_type():
+    # SYN-G21: a primary at day 100, then a metastasis biopsied at relapse.
+    rows = s.rows("panel_test", BY_ID["SYN-G21"])
+    t = c.PANEL_TEST
+    assert [(r[t["sample_id"]], r[t["report_day"]], r[t["specimen_day"]], r[t["sample_type"]]) for r in rows] == [
+        ("SYN-G21-S1", "100", "", "Primary tumor"),
+        ("SYN-G21-S2", "2615", "2600", "Metastatic recurrence"),
+    ]
+
+
+def test_sample_without_a_panel_test_row_still_has_its_calls_written():
+    # SYN-G08's second sample: in the mutation file, not in the panel-test file.
+    assert len(s.rows("panel_test", BY_ID["SYN-G08"])) == 1
+    assert [r[c.MUTATION["sample_id"]] for r in s.rows("mutations", BY_ID["SYN-G08"])] == ["SYN-G08-S2"]
+
+
+def test_cna_table_has_a_column_per_sample_with_calls():
+    table = s.cna_table(list(CASES))
+    assert table[0] == ["Hugo_Symbol", "SYN-G02-S1"]  # the only sample with copy number calls
+    assert table[1:] == [["FGFR1", "2"], ["CCND1", "1"], ["RB1", "-2"], ["NF1", "-1.5"]]
+
+
+def test_cna_is_not_written_per_patient():
+    with pytest.raises(ValueError):
+        s.rows("cna", CASES[0])
+
+
+def test_genomic_files_are_tab_separated(tmp_path):
+    s.write_files(CASES, tmp_path)
+    first = (tmp_path / c.FILES["mutations"]).read_text().splitlines()[0]
+    assert first.split("\t") == s.header("mutations")
