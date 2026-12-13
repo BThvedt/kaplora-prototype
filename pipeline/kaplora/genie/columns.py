@@ -30,6 +30,9 @@ FILES: dict[str, str] = {
     "mutations": "data_mutations_extended.txt",
     "cna": "data_CNA.txt",
     "fusions": "data_fusions.txt",
+    # Panel coverage. May ship only with the main GENIE release, not with
+    # BPC (VERIFY at step 9).
+    "panel_coverage": "genomic_information.txt",
 }
 
 # One row per patient. The two *_from_birth intervals are the only ones the
@@ -165,4 +168,12 @@ FUSION: dict[str, str] = {
     "sample_id": "Tumor_Sample_Barcode",
     "gene": "Hugo_Symbol",
     "fusion": "Fusion",
+}
+
+# Panel coverage: one row per genomic region a panel covers. A region
+# without a gene symbol is intergenic. includeInPanel is "TRUE"/"FALSE".
+PANEL_COVERAGE: dict[str, str] = {
+    "panel_id": "SEQ_ASSAY_ID",
+    "gene": "Hugo_Symbol",
+    "included": "includeInPanel",
 }

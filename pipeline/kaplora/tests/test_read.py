@@ -5,7 +5,7 @@ import pytest
 
 from kaplora.genie import columns as c
 from kaplora.genie import synthetic
-from kaplora.genie.read import REQUIRED_COLUMNS, read_cohort, read_patient_rows
+from kaplora.genie.read import REQUIRED_COLUMNS, read_cohort, read_panel_genes, read_patient_rows
 from kaplora.genie.synthetic_cases import CASES
 
 
@@ -146,3 +146,16 @@ def test_missing_genomic_column_names_the_file_and_column(data_dir):
     write_tsv(data_dir, "mutations", ["Hugo_Symbol\tTumor_Sample_Barcode\tHGVSp_Short"])
     with pytest.raises(ValueError, match=r"data_mutations_extended.txt.*Variant_Classification"):
         read_patient_rows(data_dir)
+
+
+def test_panel_coverage_is_read_as_genes_per_panel(data_dir):
+    genes = read_panel_genes(data_dir)
+    assert list(genes) == ["SYNPANEL"]
+    assert "ESR1" in genes["SYNPANEL"] and "KMT2C" not in genes["SYNPANEL"]  # KMT2C's region is excluded
+
+
+def test_missing_panel_coverage_names_the_file(data_dir):
+    # Without coverage, "not found" could not be told from "not tested".
+    (data_dir / c.FILES["panel_coverage"]).unlink()
+    with pytest.raises(FileNotFoundError, match="genomic_information.txt"):
+        read_panel_genes(data_dir)

@@ -59,6 +59,7 @@ _GENOMIC_HEADERS: dict[str, list[str]] = {
     "mutations": list(c.MUTATION.values()),
     "cna": list(c.CNA.values()),
     "fusions": list(c.FUSION.values()),
+    "panel_coverage": list(c.PANEL_COVERAGE.values()),
 }
 
 
@@ -162,6 +163,27 @@ def _tumor_marker_rows(p: TruthPatient) -> list[Row]:
 
 SYNTHETIC_PANEL = "SYNPANEL"  # no "SYN-": QA tests look for record ids by that prefix
 
+# Genes SYNPANEL covers. KMT2C is left off on purpose: SYN-G03 carries a KMT2C
+# mutation, so the off-panel QA check has something to find. CCDC170 is off
+# too, as on real panels: the ESR1-CCDC170 fusion is found through ESR1.
+SYNTHETIC_PANEL_GENES: tuple[str, ...] = (
+    "AKT1", "BRCA1", "BRCA2", "CCND1", "CDH1", "ERBB2", "ESR1", "FGFR1", "GATA3",
+    "MAP3K1", "NF1", "PIK3CA", "PTEN", "RB1", "TP53",
+)
+
+
+def panel_coverage_rows() -> list[Row]:
+    """Two regions per covered gene, plus an excluded region and an
+    intergenic one, as the real file has."""
+    p = c.PANEL_COVERAGE
+    rows = [
+        {p["panel_id"]: SYNTHETIC_PANEL, p["gene"]: gene, p["included"]: "TRUE"}
+        for gene in SYNTHETIC_PANEL_GENES for _ in range(2)
+    ]
+    rows.append({p["panel_id"]: SYNTHETIC_PANEL, p["gene"]: "KMT2C", p["included"]: "FALSE"})
+    rows.append({p["panel_id"]: SYNTHETIC_PANEL, p["gene"]: "", p["included"]: "TRUE"})
+    return rows
+
 
 def _panel_test_rows(p: TruthPatient) -> list[Row]:
     """One row per sample that has a panel-test record."""
@@ -254,7 +276,7 @@ def sample_calls(p: TruthPatient) -> dict[str, SampleCalls]:
 
 
 def _write_genomic(patients: list[TruthPatient], out_dir: Path) -> None:
-    """The three genomic files, tab-separated as cBioPortal writes them."""
+    """The three genomic files and panel coverage, tab-separated as cBioPortal writes them."""
     for file_key in _GENOMIC_HEADERS:
         with (out_dir / c.FILES[file_key]).open("w", newline="") as handle:
             writer = csv.writer(handle, delimiter="\t", lineterminator="\n")
@@ -263,6 +285,9 @@ def _write_genomic(patients: list[TruthPatient], out_dir: Path) -> None:
                 continue
             columns = header(file_key)
             writer.writerow(columns)
+            if file_key == "panel_coverage":
+                writer.writerows([row[col] for col in columns] for row in panel_coverage_rows())
+                continue
             writer.writerows([row[col] for col in columns] for p in patients for row in rows(file_key, p))
 
 

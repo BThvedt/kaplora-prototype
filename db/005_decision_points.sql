@@ -16,6 +16,7 @@ CREATE TABLE decision_points (
   subtype                    jsonb NOT NULL DEFAULT '{}',   -- receptor keys from patients.subtype plus menopausal status as of this point; hard-filter keys
   disease_features           jsonb NOT NULL DEFAULT '{}',   -- derived at this point (e.g. endocrine_resistance)
   biomarkers_known           jsonb NOT NULL DEFAULT '{}',   -- {marker: {value, sample_day, specimen}} with sample_day <= as_of_day
+  genomic_known              jsonb NOT NULL DEFAULT '[]',   -- derived: [{sample_id, report_day, specimen_day?, specimen, panel, alterations}], report_day <= as_of_day; [] = nothing reported yet
   met_sites                  text[] NOT NULL DEFAULT '{}',
   visceral                   boolean,           -- any met_site in the disease module's VISCERAL_SITES
   tm_slope_90d               numeric,           -- tumor-marker slope over the 90 days before as_of_day

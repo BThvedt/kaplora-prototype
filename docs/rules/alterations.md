@@ -65,6 +65,7 @@ call for one gene. Fusions are not filtered.
   thresholds, with the advisor and against the real files.
 - Kept does not mean pathogenic: most missense calls in large genes are of
   uncertain significance. Nothing here says which are drivers.
-- Panel gene coverage is not loaded, so an absent gene cannot be told apart
-  from an untested one beyond knowing the panel id.
+- Panel gene coverage is in the `panels` table, one gene list per panel: a
+  panel that tests a gene for mutations but not for copy number or fusions
+  looks the same as one that tests all three.
 - Tumor-only sequencing: a kept BRCA1/2 mutation may be germline or somatic.

@@ -2,13 +2,16 @@
 
 Seven clinical CSV files are read: patient, index diagnosis, regimen,
 imaging, med-onc, tumor marker, panel test. Three genomic files are read:
-mutations, copy number (CNA), fusions. Every file is required: without the
-genomic files an empty alterations list would claim "nothing found".
+mutations, copy number (CNA), fusions; and the panel coverage file. Every
+file is required: without the genomic files an empty alterations list would
+claim "nothing found", and without coverage "not found" could not be told
+from "not tested".
 
 Each file must carry every column named for it in columns.py; other columns
 are kept in the row but never looked at. Cells are passed on as read.
 
-The genomic files are tab-separated and carry sample ids, not record ids.
+The genomic and coverage files are tab-separated; the genomic files carry
+sample ids, not record ids.
 - Lines starting with "#" (MAF version headers) are skipped.
 - The CNA file is wide (gene rows, sample columns) and is turned into one
   (gene, cell) pair per sample, in file order.
@@ -24,6 +27,7 @@ from pathlib import Path
 from typing import TextIO
 
 from kaplora.genie import columns as c
+from kaplora.genie.panels import panel_genes
 from kaplora.genie.records import Issue, PatientRows, Row, SampleCalls
 
 
@@ -42,8 +46,9 @@ REQUIRED_COLUMNS: dict[str, list[str]] = {
     "mutations": list(c.MUTATION.values()),
     "cna": list(c.CNA.values()),  # plus one column per sample
     "fusions": list(c.FUSION.values()),
+    "panel_coverage": list(c.PANEL_COVERAGE.values()),
 }
-GENOMIC_FILES = ("mutations", "cna", "fusions")
+_TAB_SEPARATED = ("mutations", "cna", "fusions", "panel_coverage")
 # Every clinical file has a record_id column under the same logical name.
 _RECORD_ID = c.PATIENT["record_id"]
 
@@ -57,7 +62,7 @@ def _read_with_header(data_dir: Path, file_key: str) -> tuple[list[str], list[Ro
     if not path.is_file():
         raise FileNotFoundError(f"GENIE file not found: {path}")
     with path.open(encoding="utf-8", newline="") as handle:
-        if file_key in GENOMIC_FILES:
+        if file_key in _TAB_SEPARATED:
             reader = csv.DictReader(_uncommented(handle), delimiter="\t")
         else:
             reader = csv.DictReader(handle)
@@ -123,6 +128,11 @@ def read_cohort(data_dir: Path) -> tuple[list[PatientRows], list[Issue]]:
         else:
             issues += [Issue("genomic_sample_without_panel_test", f) for f in _files_naming(calls)]
     return list(patients.values()), issues
+
+
+def read_panel_genes(data_dir: Path) -> dict[str, frozenset[str]]:
+    """Covered genes per panel id, from the panel coverage file."""
+    return panel_genes(_read(data_dir, "panel_coverage"))
 
 
 def read_patient_rows(data_dir: Path) -> list[PatientRows]:

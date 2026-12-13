@@ -18,6 +18,8 @@ the thin real-world evidence for sequences no trial has run.
   with the BPC release as cBioPortal-format, tab-separated files (mutations
   MAF, wide CNA matrix, fusions), joined to the panel-test file by sample id
   (VERIFY at step 9). Loaded as `genomic` events; see `rules/alterations.md`.
+  Panel coverage (`genomic_information.txt`, genes per panel) goes to the
+  `panels` table; it may ship only with the main GENIE release.
 - No calendar dates; everything is an interval in days, mostly from date of
   birth. Each variable is tagged by provenance (GENIE tier 1, tumor registry,
   EHR curation, derived); carry that tag into `events.provenance`.

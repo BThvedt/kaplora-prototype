@@ -34,7 +34,9 @@ holds counts and source wording only, never a record id.
     - patients_by_alteration: patients with at least one event listing
       "<gene> <kind>", counted once each, to compare with known
       frequencies (e.g. PIK3CA mutation in roughly a third of HR+ tumors).
-    Samples with no report day or no panel-test row are under issues.
+    - panels: panels used by loaded samples that have coverage.
+    Samples with no report day or no panel-test row, panels without
+    coverage and alterations off their panel are under issues.
 """
 
 from collections import Counter
@@ -56,6 +58,7 @@ def build_qa_report(
     lines_by_record: dict[str, list[BuiltLine]],
     points_by_record: dict[str, list[DecisionPoint]] | None = None,
     load_issues: list[Issue] | None = None,
+    panels: int = 0,
 ) -> dict:
     loaded = [r for r in results if isinstance(r, Loaded)]
     skipped = [r for r in results if isinstance(r, Skipped)]
@@ -112,5 +115,6 @@ def build_qa_report(
         "genomic_events_without_alterations": sum(1 for e in genomic if not e.attributes["alterations"]),
         "alterations_by_kind": _counts([a["kind"] for e in genomic for a in e.attributes["alterations"]]),
         "patients_by_alteration": dict(sorted(patients_by_alteration.items())),
+        "panels": panels,
         "issues": {kind: dict(sorted(counter.items())) for kind, counter in sorted(issues.items())},
     }

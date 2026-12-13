@@ -180,3 +180,6 @@ VARIANT_CLASSES: frozenset[str] = frozenset({
 CNA_DEEP_DELETION = -2.0
 CNA_AMPLIFICATION = 2.0
 CNA_NOT_ASSESSED: frozenset[str] = frozenset({"", "NA"})
+
+# includeInPanel (panel coverage file). Exact case VERIFY; read case-blind.
+INCLUDED_IN_PANEL = "TRUE"

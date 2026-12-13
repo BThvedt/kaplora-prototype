@@ -46,6 +46,13 @@ disease's visceral sites.
 11. `subtype` is the patient's receptor keys plus keys the disease module
     derives as of the day (breast: menopausal status and its basis,
     `menopausal.md`).
+12. `genomic_known` lists every sequenced sample whose report day is on or
+    before `as_of_day`, in report-day order: sample id, report day,
+    specimen day (when recorded), specimen, panel and the alterations, as
+    on the `genomic` event (`events.md`). An empty list means nothing had
+    been reported by that day; a sample with an empty alterations list
+    means sequenced, nothing found on that panel. Samples are not merged
+    into a per-gene answer.
 
 A drug's classes are every drug class and payload class reachable through
 `member_of_class` and `has_payload` edges at any depth. The payload itself
@@ -67,6 +74,19 @@ is not a class.
 - Payload classes sit with drug classes because the ADC sequencing question
   (one TOP1-payload ADC after another) turns on the payload.
 - Parent classes are included so a rule about SERDs sees an oral SERD.
+- `genomic_known` is gated on the report day, not the specimen day: the
+  oncologist could not act on a biopsy result that had not come back, so a
+  result reported after the line started must not describe the decision.
+- Every sample is kept rather than reduced to "gene altered: yes/no",
+  because that reduction is a clinical judgement: which sample wins, and
+  whether an older finding still counts (an ESR1 mutation found in one
+  metastasis is usually still taken as relevant when a later sample misses
+  it). That judgement belongs to the audit and matcher rules, which can be
+  versioned and changed without a reload.
+- It is its own column rather than genes inside `biomarkers_known`: a
+  sample with many alterations is a different shape from one value per
+  marker, and the matcher reads only `decision_points`
+  (`stores.md`, access per service).
 
 ## Known limitations
 
@@ -83,6 +103,10 @@ is not a class.
 - `disease_features` comes from the disease module's `decision_features`
   hook, which is handed the subtype, the advanced-disease day and the prior
   lines as plain values (breast: `endocrine-resistance.md`).
+- `genomic_known` does not itself say which genes were tested: join each
+  sample's `panel` to the `panels` table (`stores.md`) to tell "not found"
+  from "not tested". Coverage is one gene list per panel, not per
+  alteration kind.
 - Every earlier metastatic line ended in a progression by construction of
   the line rule, so "progressed on" cannot be false for a whole line, only
   for individual drugs in it.

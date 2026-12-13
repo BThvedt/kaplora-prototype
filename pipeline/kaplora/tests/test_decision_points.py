@@ -314,3 +314,81 @@ def test_menopausal_status_in_the_decision_point_subtype(points_for, record_id, 
 def test_no_subtype_hook_leaves_the_subtype_as_given(drug_classes):
     (point,) = _points(_regimen("1", 10, None, "letrozole"), drug_classes)
     assert point.subtype == SUBTYPE
+
+
+# --- genomic_known ----------------------------------------------------------
+
+PIK3CA = {"gene": "PIK3CA", "kind": "mutation", "variant_class": "Missense_Mutation", "protein_change": "p.H1047R"}
+ESR1 = {"gene": "ESR1", "kind": "mutation", "variant_class": "Missense_Mutation", "protein_change": "p.D538G"}
+
+
+def _genomic(report_day: int, sample_id: str, alterations: list[dict],
+             specimen: str = "metastatic", specimen_day: int | None = None) -> Event:
+    attributes = {"sample_id": sample_id, "specimen": specimen, "sample_type": "Metastatic recurrence",
+                  "panel": "SYNPANEL", "alterations": alterations}
+    if specimen_day is not None:
+        attributes["specimen_day"] = specimen_day
+    return Event("genomic", report_day, attributes)
+
+
+def _two_lines(*genomic: Event) -> list[Event]:
+    """De novo; line 1 from day 20, progression on day 480, line 2 from day 500."""
+    return [*_regimen("1", 20, 480, "letrozole", "palbociclib"), _progression(480),
+            *_regimen("2", 500, None, "fulvestrant"), *genomic]
+
+
+def test_nothing_reported_is_an_empty_list(drug_classes):
+    assert [p.genomic_known for p in _points(_two_lines(), drug_classes)] == [[], []]
+
+
+def test_sample_carries_its_report_day_and_fields(drug_classes):
+    [line1, _] = _points(_two_lines(_genomic(10, "S1", [PIK3CA], "primary", specimen_day=0)), drug_classes)
+    assert line1.genomic_known == [{
+        "sample_id": "S1", "report_day": 10, "specimen_day": 0, "specimen": "primary",
+        "panel": "SYNPANEL", "alterations": [PIK3CA],
+    }]
+
+
+def test_specimen_day_left_out_when_not_recorded(drug_classes):
+    [line1, _] = _points(_two_lines(_genomic(10, "S1", [])), drug_classes)
+    assert "specimen_day" not in line1.genomic_known[0]
+
+
+def test_sequenced_with_nothing_found_is_kept(drug_classes):
+    # A panel was run and found nothing: different from never sequenced.
+    [line1, _] = _points(_two_lines(_genomic(10, "S1", [])), drug_classes)
+    assert [(s["sample_id"], s["alterations"]) for s in line1.genomic_known] == [("S1", [])]
+
+
+@pytest.mark.parametrize("report_day, known_at_line_2", [
+    (500, True),  # reported on the decision day: in hand that morning
+    (501, False),  # reported the day after: leakage guard
+])
+def test_report_day_edge(drug_classes, report_day, known_at_line_2):
+    [_, line2] = _points(_two_lines(_genomic(report_day, "S2", [ESR1])), drug_classes)
+    assert bool(line2.genomic_known) is known_at_line_2
+
+
+def test_biopsy_before_the_decision_but_reported_after_is_not_known(drug_classes):
+    # The oncologist could not act on a result that had not come back.
+    [_, line2] = _points(_two_lines(_genomic(530, "S2", [ESR1], specimen_day=470)), drug_classes)
+    assert line2.genomic_known == []
+
+
+def test_every_sample_is_kept_in_report_day_order_not_merged(drug_classes):
+    # ESR1 found in the metastasis and absent from the primary: both are kept;
+    # which one answers "ESR1 status" is a later rule's call.
+    events = _two_lines(_genomic(490, "S2", [ESR1, PIK3CA]), _genomic(10, "S1", [PIK3CA], "primary"))
+    [line1, line2] = _points(events, drug_classes)
+    assert [s["sample_id"] for s in line1.genomic_known] == ["S1"]
+    assert [s["sample_id"] for s in line2.genomic_known] == ["S1", "S2"]
+
+
+def test_esr1_reported_before_fulvestrant_is_known_at_that_decision(points_for):
+    # SYN-G21: primary at day 100 (nothing found); metastasis biopsied at relapse
+    # (day 2600), reported day 2615; fulvestrant starts day 2620.
+    [point] = points_for("SYN-G21")
+    assert [(s["sample_id"], s["report_day"], [a["gene"] for a in s["alterations"]])
+            for s in point.genomic_known] == [
+        ("SYN-G21-S1", 100, []), ("SYN-G21-S2", 2615, ["ESR1", "PIK3CA"]),
+    ]

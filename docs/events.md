@@ -43,7 +43,9 @@ Conventions:
   must not see the result. `specimen_day` keeps the biopsy day when known.
 - `panel` is the assay id and is always set: a gene missing from the panel is
   not tested, which is not the same as wild-type. An empty `alterations` list
-  means "sequenced, nothing found among the genes on this panel".
+  means "sequenced, nothing found among the genes on this panel". Which
+  genes a panel covers is in the `panels` table (`stores.md`), joined on
+  `(dataset_id, panel)`; the list is not copied onto each event.
 - `specimen` is our word (`primary`, `metastatic`, `unknown`); `sample_type`
   is the source's raw wording. A local recurrence (back in the breast or
   chest wall) is `unknown`: it is neither the untreated primary nor a

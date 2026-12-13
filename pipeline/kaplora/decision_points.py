@@ -37,6 +37,11 @@ Mirrored in docs/rules/decision-points.md.
 10. tm_slope_90d is the tumor-marker trend as of the day, from
     rules/marker_slope.py over the disease's markers; tm_slope_reason says
     why when there is none. No markers given: no slope, reason no_results.
+11. genomic_known: every genomic event (one per sequenced sample) with a
+    day, the report day, on or before as_of_day, in day order, as
+    {sample_id, report_day, specimen, panel, alterations} plus
+    specimen_day when recorded. Empty list: nothing reported by then. Not
+    merged per gene: which sample wins is a later rule's call.
 """
 
 from collections.abc import Callable
@@ -73,6 +78,7 @@ class DecisionPoint:
     disease_features: dict = field(default_factory=dict)
     tm_slope_90d: float | None = None
     tm_slope_reason: str | None = None  # why there is no slope; for QA, not stored
+    genomic_known: list[dict] = field(default_factory=list)  # rule 11
 
 
 def _intervals(events: list[Event], regimen_ids: list[str]) -> list[tuple[str, int, int | None]]:
@@ -124,6 +130,20 @@ def _known(events: list[Event], as_of_day: int) -> tuple[dict[str, dict], list[s
     return biomarkers, sites
 
 
+_GENOMIC_KEYS = ("sample_id", "report_day", "specimen_day", "specimen", "panel", "alterations")
+
+
+def _genomic_known(events: list[Event], as_of_day: int) -> list[dict]:
+    """Every sample reported on or before the day, in report-day order (rule 11)."""
+    reported = sorted((e for e in events if e.event_type == "genomic" and e.day <= as_of_day),
+                      key=lambda e: e.day)
+    samples = []
+    for e in reported:
+        fields = {**e.attributes, "report_day": e.day}
+        samples.append({k: fields[k] for k in _GENOMIC_KEYS if k in fields})
+    return samples
+
+
 def build_decision_points(
     events: list[Event],
     built_lines: list[BuiltLine],
@@ -171,6 +191,7 @@ def build_decision_points(
                 disease_features=disease_features(ctx) if disease_features else {},
                 tm_slope_90d=slope,
                 tm_slope_reason=slope_reason,
+                genomic_known=_genomic_known(events, line.start_day),
             ))
         if position + 1 == len(built_lines):
             break  # the last line is never a prior line

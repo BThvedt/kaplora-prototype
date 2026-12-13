@@ -287,3 +287,34 @@ def test_reloading_a_real_source_is_refused(conn, data_dir, dataset_id):
     load(conn, data_dir, source="genie_bpc", release="test-refuse")
     with pytest.raises(ValueError, match="already loaded"):
         load(conn, data_dir, source="genie_bpc", release="test-refuse")
+
+
+def test_decision_point_carries_the_samples_reported_by_then(conn, dataset_id):
+    # SYN-G21: fulvestrant on day 2620; the metastasis was reported on day 2615.
+    (known,) = _one(
+        conn, "SELECT genomic_known FROM decision_points"
+        " WHERE dataset_id = %s AND record_id = 'SYN-G21' AND line_no = 1", dataset_id)
+    assert [(s["sample_id"], s["report_day"], s["specimen"], len(s["alterations"])) for s in known] == [
+        ("SYN-G21-S1", 100, "primary", 0), ("SYN-G21-S2", 2615, "metastatic", 2),
+    ]
+
+
+def test_panels_used_are_written_with_their_genes(conn, dataset_id):
+    rows = conn.execute("SELECT panel_id, genes FROM panels WHERE dataset_id = %s", (dataset_id,)).fetchall()
+    assert [(panel, "ESR1" in genes, "KMT2C" in genes) for panel, genes in rows] == [("SYNPANEL", True, False)]
+
+
+def test_not_found_and_not_tested_can_be_told_apart(conn, dataset_id):
+    # SYN-G21's primary: ESR1 was on the panel and not found; KMT2C was not tested.
+    (on_panel, off_panel) = _one(
+        conn, "SELECT 'ESR1' = ANY(p.genes), 'KMT2C' = ANY(p.genes) FROM decision_points d"
+        " JOIN panels p ON p.dataset_id = d.dataset_id AND p.panel_id = d.genomic_known->0->>'panel'"
+        " WHERE d.dataset_id = %s AND d.record_id = 'SYN-G21'", dataset_id)
+    assert (on_panel, off_panel) == (True, False)
+
+
+def test_off_panel_alteration_is_a_qa_issue(conn, dataset_id):
+    (qa,) = _one(conn, "SELECT qa_report FROM datasets WHERE dataset_id = %s", dataset_id)
+    assert qa["issues"]["alteration_off_panel"] == {"SYNPANEL: KMT2C": 1}  # SYN-G03
+    assert "panel_without_coverage" not in qa["issues"]
+    assert qa["panels"] == 1

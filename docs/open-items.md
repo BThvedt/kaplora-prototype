@@ -74,6 +74,11 @@ bumps that rule's version and needs a new load.
   `FUSION`; check whether the release has `data_sv.txt` instead of
   `data_fusions.txt`. Confirm `dx_path_proc_cpt_days` (specimen day) and
   the `sample_type` wording, including "Local recurrence".
+- Panel coverage: confirm `genomic_information.txt` ships with the BPC
+  release (if not, take it from the matching main GENIE release), its
+  column names (`columns.PANEL_COVERAGE`) and the `includeInPanel` wording.
+  Look at `panel_without_coverage` and `alteration_off_panel` issues: any
+  count suggests coverage and calls from different releases.
 - Genomic QA: look at `undocumented_value` issues for `Variant_Classification`
   and `sample_type`, `copy_number_not_numeric`,
   `genomic_sample_without_report_day` and
@@ -86,8 +91,6 @@ bumps that rule's version and needs a new load.
 
 - Seeded random bulk of synthetic patients (about 200) for volume in the QA
   report. Optional.
-- Panel gene coverage (`genomic_information.txt`): not loaded, so "not
-  tested" and "not found" cannot be told apart beyond the panel id.
 - Known alterations at a decision day (`biomarker_state` view or a
   `decision_points` column): not built.
 - Pathology and non-index cancer files are not read.

@@ -17,6 +17,8 @@ report, write.
 - lines.stop_reason is inferred (rules/stop_reason.py); NULL = not recorded.
 - Genomic samples no panel-test row names are not loaded; the reader's
   issues for them go into the QA report with the patients' issues.
+- `panels` holds the coverage of each panel used by a loaded genomic event,
+  not every panel in the coverage file (which lists all of GENIE's).
 
 Run from pipeline/:
     uv run python -m kaplora.genie.load                      (synthetic files)
@@ -34,7 +36,8 @@ from kaplora import diseases
 from kaplora.decision_points import DECISION_POINT_RULE_VERSION, DecisionPoint, build_decision_points
 from kaplora.genie import drugs
 from kaplora.genie.qa import build_qa_report
-from kaplora.genie.read import read_cohort
+from kaplora.genie.panels import off_panel_issues
+from kaplora.genie.read import read_cohort, read_panel_genes
 from kaplora.genie.synthetic import DEFAULT_OUT_DIR
 from kaplora.genie.transform import Loaded, transform_patient
 from kaplora.lines_build import DEFINITIONS, BuiltLine, build_lines
@@ -108,8 +111,9 @@ def _point_params(dataset_id: int, record_id: str, p: DecisionPoint) -> tuple:
     return (dataset_id, record_id, p.line_no, p.as_of_day, p.days_since_advanced,
             p.prior_drug_ids, p.prior_class_ids, p.progressed_on_classes,
             Jsonb(p.exposures_by_class), p.prior_line_pfs_days, Jsonb(p.subtype),
-            Jsonb(p.disease_features), Jsonb(p.biomarkers_known), p.met_sites, p.visceral,
-            p.tm_slope_90d, p.treated_with_drug_ids, p.outcome_days, p.outcome_event)
+            Jsonb(p.disease_features), Jsonb(p.biomarkers_known), Jsonb(p.genomic_known),
+            p.met_sites, p.visceral, p.tm_slope_90d, p.treated_with_drug_ids,
+            p.outcome_days, p.outcome_event)
 
 
 def _line_params(dataset_id: int, record_id: str, built: BuiltLine, classes: dict) -> tuple:
@@ -130,8 +134,12 @@ def load(
     commits, so a load is all or nothing."""
     index = _drug_index(conn)
     patient_rows, read_issues = read_cohort(data_dir)
+    genes_by_panel = read_panel_genes(data_dir)
     results = [transform_patient(rows, index, disease) for rows in patient_rows]
     loaded = [r for r in results if isinstance(r, Loaded)]
+    events = [e for p in loaded for e in p.events]
+    used_panels = sorted({e.attributes["panel"] for e in events if e.event_type == "genomic"})
+    panel_rows = [(panel, sorted(genes_by_panel[panel])) for panel in used_panels if panel in genes_by_panel]
     lines = {
         p.record_id: build_lines(p.events, p.advanced_disease_day, p.death_day, p.censor_day)
         for p in loaded
@@ -146,7 +154,8 @@ def load(
             module.VISCERAL_SITES, *hooks, p.sex, p.age_dx_days)
         for p in loaded
     }
-    report = build_qa_report(results, lines, points, read_issues)
+    report = build_qa_report(
+        results, lines, points, read_issues + off_panel_issues(events, genes_by_panel), len(panel_rows))
     rules = rule_versions(disease)
     provenance = "synthetic" if source == SYNTHETIC_SOURCE else None
 
@@ -157,6 +166,9 @@ def load(
         (source, release, Jsonb(rules), _ontology_version(conn), Jsonb(report)),
     ).fetchone()
     with conn.cursor() as cur:
+        cur.executemany(
+            "INSERT INTO panels (dataset_id, panel_id, genes) VALUES (%s, %s, %s)",
+            [(dataset_id, panel, genes) for panel, genes in panel_rows])
         cur.executemany(
             "INSERT INTO patients (dataset_id, record_id, disease, institution, birth_year, sex,"
             " age_dx, stage_dx, histology, subtype, de_novo_metastatic, advanced_disease_day,"
@@ -181,9 +193,9 @@ def load(
             "INSERT INTO decision_points (dataset_id, record_id, line_no, as_of_day,"
             " days_since_advanced, prior_drug_ids, prior_class_ids, progressed_on_classes,"
             " exposures_by_class, prior_line_pfs_days, subtype, disease_features,"
-            " biomarkers_known, met_sites, visceral, tm_slope_90d, treated_with_drug_ids,"
-            " outcome_pfs_i_or_m_days, outcome_pfs_i_or_m_event)"
-            f" VALUES ({', '.join(['%s'] * 19)})",
+            " biomarkers_known, genomic_known, met_sites, visceral, tm_slope_90d,"
+            " treated_with_drug_ids, outcome_pfs_i_or_m_days, outcome_pfs_i_or_m_event)"
+            f" VALUES ({', '.join(['%s'] * 20)})",
             [_point_params(dataset_id, record_id, point)
              for record_id, record_points in points.items() for point in record_points])
     log.info("loaded %s %s as dataset_id %d: %d patients, %d skipped, %d metastatic lines",

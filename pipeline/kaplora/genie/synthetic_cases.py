@@ -76,11 +76,13 @@ CASES: tuple[TruthPatient, ...] = (
         her2_ihc=v.IHC_2, her2_summary=v.HER2_SUMMARY_UNKNOWN,
         stage=v.STAGE_III, regimens=(_reg(1, 40, 900, "anastrozole"),),
         samples=(Sample(
-            why="fusion listed under both partners; splice-region call dropped",
+            why="fusion listed under both partners; splice-region call dropped; one gene off the panel",
             mutations=(Mutation("PTEN", _NONSENSE, "p.R130*"),
-                       Mutation("PTEN", "Splice_Region", "")),  # near, not at, the splice site
+                       Mutation("PTEN", "Splice_Region", ""),  # near, not at, the splice site
+                       # Not on SYNPANEL: kept, and flagged by the off-panel QA check.
+                       Mutation("KMT2C", _NONSENSE, "p.R4549*")),
             fusions=(Fusion("ESR1", "ESR1-CCDC170 fusion"), Fusion("CCDC170", "ESR1-CCDC170 fusion")),
-            expect_alterations=("PTEN mutation", "ESR1 fusion", "CCDC170 fusion"),
+            expect_alterations=("PTEN mutation", "KMT2C mutation", "ESR1 fusion", "CCDC170 fusion"),
         ),),
         expect_her2="unknown", expect_metastatic_lines=0,
     ),

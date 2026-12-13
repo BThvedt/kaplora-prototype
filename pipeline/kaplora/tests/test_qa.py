@@ -128,11 +128,12 @@ def test_genomic_counts(report):
 
 
 def test_alteration_counts(report):
-    assert report["alterations_by_kind"] == {"amplification": 1, "deletion": 1, "fusion": 2, "mutation": 4}
+    assert report["alterations_by_kind"] == {"amplification": 1, "deletion": 1, "fusion": 2, "mutation": 5}
     # Patients, not samples: compared with known frequencies on the real load.
     assert report["patients_by_alteration"] == {
         "CCDC170 fusion": 1, "ESR1 fusion": 1, "ESR1 mutation": 1,  # SYN-G03, SYN-G03, SYN-G21
-        "FGFR1 amplification": 1, "PIK3CA mutation": 2, "PTEN mutation": 1,  # PIK3CA: SYN-G02, SYN-G21
+        "FGFR1 amplification": 1, "KMT2C mutation": 1,  # KMT2C: SYN-G03, off the panel on purpose
+        "PIK3CA mutation": 2, "PTEN mutation": 1,  # PIK3CA: SYN-G02, SYN-G21
         "RB1 deletion": 1,
     }
 

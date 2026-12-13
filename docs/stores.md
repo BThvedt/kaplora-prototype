@@ -11,7 +11,8 @@ downstream reads unversioned data.
   `{"lines": "lot-v1", "endpoints": "rwpfs-v1", "subtype":
   "breast-subtype-v2", "advanced_disease": "adv-v1", "decision_points":
   "dp-v1", "endocrine_resistance": "endo-res-v1", "marker_slope":
-  "tm-slope-v1", "menopausal": "meno-v1", "stop_reason": "stop-v1"}`. Unique on (source,
+  "tm-slope-v1", "menopausal": "meno-v1", "stop_reason": "stop-v1",
+  "alterations": "alt-v1"}`. Unique on (source,
   release, rule_versions). `ontology_version` references
   `ontology_versions`.
 - `patients`: (`dataset_id`, `record_id`) PK. `disease`, `institution`,
@@ -38,7 +39,7 @@ downstream reads unversioned data.
   `days_since_advanced`, `prior_drug_ids`, `prior_class_ids`,
   `progressed_on_classes`, `exposures_by_class jsonb`, `prior_line_pfs_days`,
   `subtype jsonb`,
-  `disease_features jsonb`, `biomarkers_known jsonb`, `met_sites`, `visceral`,
+  `disease_features jsonb`, `biomarkers_known jsonb`, `genomic_known jsonb`, `met_sites`, `visceral`,
   `tm_slope_90d`, `treated_with_drug_ids`, `outcome_pfs_i_or_m_days`,
   `outcome_pfs_i_or_m_event`. Plain table in Phase 1, materialized view
   later, so every column is derived. This is what the matcher trains on.
@@ -58,6 +59,13 @@ downstream reads unversioned data.
     module's `validate_features(dict)` (later).
   - The outcome is the imaging-or-oncologist rwPFS of the line that starts
     here; the other three variants stay on `lines`.
+- `panels`: (`dataset_id`, `panel_id`) PK, `genes text[]`: the genes each
+  sequencing panel in the load covers, one row per panel. Keyed by dataset,
+  not by patient (a panel belongs to a release, not to a person), so it is
+  the one timeline table without `record_id`. `panel_id` is the `panel` on
+  `genomic` events and in `decision_points.genomic_known`; join on it to
+  tell "not found" (gene on the panel, no alteration) from "not tested"
+  (gene not on the panel).
 - `biomarker_state` (later): view answering "what was known about this patient
   on day D": latest result per marker with event day <= D. For genomic
   results the event day is the report day, not the specimen day
