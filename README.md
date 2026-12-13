@@ -19,11 +19,13 @@ a version, and no patient data is stored.
 **Phase 1 of 6: data foundation.** Built so far:
 
 - Postgres schema for patient timelines (`datasets`, `patients`, `events`,
-  `lines`, `decision_points`) and the drug ontology
+  `lines`, `decision_points`, `panels`) and the drug ontology
 - A hand-curated ontology of the HR+/HER2-low treatment landscape
 - A cohort ETL for AACR Project GENIE BPC breast data: subtype, line of therapy,
   real-world PFS, decision points, endocrine resistance, menopausal status,
-  tumor-marker trends, and a QA report
+  tumor-marker trends, genomic alterations per sequenced sample (with panel
+  gene coverage and what was known at each decision), and a QA report that
+  includes a reconciliation of lines against the source's regimen order
 
 The ETL currently runs on **synthetic GENIE-shaped files**; access to the
 real GENIE data is pending. See `docs/open-items.md`.
