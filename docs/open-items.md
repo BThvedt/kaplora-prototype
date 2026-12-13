@@ -99,6 +99,8 @@ bumps that rule's version and needs a new load.
 - `dp-v1` was not bumped while decision points gained the marker slope and
   the disease hooks, because no real load has used it. From the first real
   load on, any such change bumps it.
-- Step 11: validation against the genieBPC R package and a QA run on real
-  data. The milestone query exists (`test_milestone_query` in
+- Step 11: line reconciliation on real data (`line-rule-validation.md`)
+  and a QA run. Optional: one run of the genieBPC R package on the real
+  files to check our reader reads the same regimens and drugs (a reader
+  check, not a line check; needs R). The milestone query exists (`test_milestone_query` in
   `tests/test_genie_load.py`) and passes on the synthetic load.

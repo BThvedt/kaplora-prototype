@@ -30,7 +30,8 @@ QA report signed off.
 - ETL: HER2-low derivation, advanced-disease anchor, line assignment, per-line
   rwPFS under all four PRISSMM definitions, genomic events with sample timing,
   menopausal status per decision point (`rules/menopausal.md`, planned).
-- Validate line assignment against the genieBPC R package on a sample.
+- Reconcile line assignment against the curated regimen order and document
+  every difference (`line-rule-validation.md`; genieBPC has no line definition).
 - QA report: counts by subtype, HER2-low n, lines per patient, follow-up,
   redaction cases, unresolved drug names, undefined outcomes.
 

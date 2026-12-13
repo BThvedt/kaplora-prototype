@@ -39,8 +39,10 @@ the thin real-world evidence for sequences no trial has run.
   survival fits use delayed entry at `sequencing_day`.
 - ECOG is not systematically captured; "energy trend" features come from
   tumor markers, visit density and hospice enrollment until a better source.
-- Reference implementation: the `genieBPC` R package. Validate the line
-  algorithm against its cohort functions and document disagreements.
+- The `genieBPC` R package reads these files but defines no lines of
+  therapy, only the curated regimen order (a break of 8+ weeks ends a
+  regimen). Our lines are reconciled against that order instead
+  (`line-rule-validation.md`).
 
 ### cBioPortal
 

@@ -101,7 +101,9 @@ CASES: tuple[TruthPatient, ...] = (
     _patient(
         "SYN-G06", "HR negative: ER and PR both negative",
         er=v.RECEPTOR_NEGATIVE, pr=v.RECEPTOR_NEGATIVE, her2_ihc=v.IHC_0, **_DE_NOVO,
-        regimens=(_reg(1, 15, 300, "capecitabine"),),
+        # Capecitabine paused 120 days with no progression, then restarted: the
+        # source curates two regimens (a break of 8+ weeks); we keep one line.
+        regimens=(_reg(1, 15, 300, "capecitabine"), _reg(2, 420, 600, "capecitabine")),
         expect_hr="negative", expect_her2="zero", expect_metastatic_lines=1,
     ),
     _patient(

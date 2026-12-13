@@ -37,11 +37,16 @@ holds counts and source wording only, never a record id.
     - panels: panels used by loaded samples that have coverage.
     Samples with no report day or no panel-test row, panels without
     coverage and alterations off their panel are under issues.
+12. line_reconciliation: regimens per placement against the source's
+    curated regimen order (adjuvant, line_start, merged_switch,
+    merged_after_break; docs/line-rule-validation.md). Its structural and
+    source-order issues go under issues.
 """
 
 from collections import Counter
 from statistics import median
 
+from kaplora.genie.line_reconciliation import PLACEMENTS, reconcile
 from kaplora.genie.records import Issue
 from kaplora.genie.transform import Loaded, Skipped
 from kaplora.decision_points import DecisionPoint
@@ -82,8 +87,14 @@ def build_qa_report(
             for e in r.events if e.event_type == "genomic" for a in e.attributes["alterations"]
         }
     )
+    placements: Counter = Counter()
+    reconcile_issues: list[Issue] = []
+    for r in loaded:
+        found, found_issues = reconcile(r.events, [b.line for b in lines_by_record.get(r.record_id, [])])
+        placements.update(p.placement for p in found)
+        reconcile_issues += found_issues
     issues: dict[str, Counter] = {}
-    for issue in [i for r in loaded for i in r.issues] + (load_issues or []):
+    for issue in [i for r in loaded for i in r.issues] + (load_issues or []) + reconcile_issues:
         issues.setdefault(issue.kind, Counter())[issue.detail] += 1
 
     return {
@@ -116,5 +127,6 @@ def build_qa_report(
         "alterations_by_kind": _counts([a["kind"] for e in genomic for a in e.attributes["alterations"]]),
         "patients_by_alteration": dict(sorted(patients_by_alteration.items())),
         "panels": panels,
+        "line_reconciliation": {placement: placements[placement] for placement in sorted(PLACEMENTS)},
         "issues": {kind: dict(sorted(counter.items())) for kind, counter in sorted(issues.items())},
     }

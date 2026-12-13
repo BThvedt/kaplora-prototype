@@ -25,8 +25,9 @@ Source files → column map → disease module → rules → Postgres.
   kind, patients per alteration (to compare with known frequencies);
   unplaceable samples are counted as issues.
 - A human signs off on the QA report; the dataset version is pinned.
-- Validation: compare line assignment with the genieBPC R package on a sample;
-  document disagreements in `docs/line-rule-validation.md`.
+- Validation: reconcile line assignment against the source's curated
+  regimen order on every load; results and method in
+  `docs/line-rule-validation.md` (genieBPC defines no lines to compare with).
 
 ## Evidence extraction (LLM, schema-bound, reviewed)
 

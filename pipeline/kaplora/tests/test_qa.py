@@ -138,6 +138,17 @@ def test_alteration_counts(report):
     }
 
 
+
+def test_line_reconciliation_counts(report):
+    # docs/line-rule-validation.md. One regimen per metastatic line except
+    # SYN-G15's swap without progression and SYN-G06's restart after a
+    # 120-day break; seven adjuvant regimens; no structural issue.
+    assert report["line_reconciliation"] == {
+        "adjuvant": 7, "line_start": 21, "merged_after_break": 1, "merged_switch": 1,
+    }
+    assert not {"regimen_in_no_line", "regimen_in_several_lines", "lines_not_in_regimen_order",
+                "regimen_number_not_in_start_order"} & set(report["issues"])
+
 def test_report_is_json_and_names_no_patient(report):
     text = json.dumps(report)
     assert "SYN-" not in text
@@ -152,6 +163,8 @@ def test_empty_load():
     assert (report["menopausal_by_status"], report["menopausal_by_basis"]) == ({}, {})
     assert (report["genomic_events"], report["genomic_events_without_alterations"]) == (0, 0)
     assert (report["alterations_by_kind"], report["patients_by_alteration"]) == ({}, {})
+    assert report["line_reconciliation"] == {
+        "adjuvant": 0, "line_start": 0, "merged_after_break": 0, "merged_switch": 0}
 
 
 def test_load_level_issues_are_counted_with_patient_issues():

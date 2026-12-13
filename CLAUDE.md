@@ -45,6 +45,8 @@ ontology, produce a QA report. See docs/roadmap.md.
 - cd pipeline && uv run python -m kaplora.genie.load   load those CSVs (needs the
                                                        ontology loaded first); for real files
                                                        add --dir, --source and --release
+- cd pipeline && uv run python -m kaplora.genie.line_listing   per-regimen line reconciliation
+                                                       listing, written under data/ only
 
 ## Conventions
 
