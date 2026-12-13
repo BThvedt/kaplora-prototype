@@ -237,18 +237,6 @@ def test_sample_without_a_panel_test_row_still_has_its_calls_written():
     assert [r[c.MUTATION["sample_id"]] for r in s.rows("mutations", BY_ID["SYN-G08"])] == ["SYN-G08-S2"]
 
 
-def test_cna_table_has_a_column_per_sample_with_calls():
-    table = s.cna_table(list(CASES))
-    assert table[0] == ["Hugo_Symbol", "SYN-G02-S1"]  # the only sample with copy number calls
-    assert table[1:] == [["FGFR1", "2"], ["CCND1", "1"], ["RB1", "-2"], ["NF1", "-1.5"]]
-
-
 def test_cna_is_not_written_per_patient():
     with pytest.raises(ValueError):
         s.rows("cna", CASES[0])
-
-
-def test_genomic_files_are_tab_separated(tmp_path):
-    s.write_files(CASES, tmp_path)
-    first = (tmp_path / c.FILES["mutations"]).read_text().splitlines()[0]
-    assert first.split("\t") == s.header("mutations")

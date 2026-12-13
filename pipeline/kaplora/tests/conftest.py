@@ -2,7 +2,7 @@
 
 import pytest
 
-from kaplora.genie import drugs, synthetic
+from kaplora.genie import drugs, synthetic, synthetic_genomic
 from kaplora.genie.synthetic_cases import CASES
 from kaplora.genie.transform import PatientRows
 from kaplora.ontology.load import DEFAULT_ONTOLOGY_DIR, read_rows
@@ -37,7 +37,7 @@ def rows_for():
             visits=synthetic.rows("med_onc", p),
             markers=synthetic.rows("tumor_marker", p),
             panel_tests=synthetic.rows("panel_test", p),
-            genomic=synthetic.sample_calls(p),
+            genomic=synthetic_genomic.sample_calls(p),
         )
 
     return build
